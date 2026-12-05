@@ -117,8 +117,14 @@ def _traversal(value):
 
 def _command(value):
     # Require shell structure AND an executable token, not ordinary punctuation.
-    commands = r'(?:cat|curl|wget|bash|sh|cmd(?:\.exe)?|powershell|whoami|id|nc|netcat|python\d*|perl|rm|ping)\b'
-    return bool(re.search(r'(?:\$\(|`|(?:;|&&|\|\||\|)\s*)\s*' + commands, value))
+    separator = r'(?:\$\(|`|(?:;|&&|\|\||\|)\s*)\s*'
+    # Tokens that are rarely ordinary words: the name alone is enough.
+    distinct = r'(?:echo|curl|wget|bash|cmd(?:\.exe)?|powershell|whoami|netcat|python\d*|perl|uname|printenv)\b'
+    # Tokens that also occur in normal text: require a command-like continuation
+    # (end of input, another operator, or an option/path/address/variable).
+    ambiguous = r'(?:cat|sh|id|nc|rm|ping|ls|sleep)\b'
+    continuation = r'(?=\s*(?:$|[;&|<>)`])|\s+(?:[-/.$~\x22\x27\d]|[\w-]+[./]\w))'
+    return bool(re.search(separator + r'(?:' + distinct + r'|' + ambiguous + continuation + r')', value))
 
 
 DETECTORS = {'sql_injection': _sql, 'xss': _xss, 'path_traversal': _traversal, 'command_injection': _command}
