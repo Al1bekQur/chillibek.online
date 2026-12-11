@@ -25,7 +25,7 @@
     <div class="card"><span>Защит проверено</span><strong>19 / 19</strong><small>11 базовых + 8 облачных</small></div>
     <div class="card"><span>Атак заблокировано (ON)</span><strong>169 / 169</strong><small>68 базовых + 101 облачная</small></div>
     <div class="card"><span>Ложные срабатывания</span><strong>0 / 91</strong><small>обычные запросы не заблокированы</small></div>
-    <div class="card"><span>Боевой WAF (облако)</span><strong>10 / 10</strong><small>атак отбито на kali.pythonanywhere.com</small></div>
+    <div class="card"><span>Боевой WAF (облако)</span><strong>19 / 19</strong><small>атак отбито на kali.pythonanywhere.com</small></div>
   </section>
 
   <section>
@@ -77,18 +77,18 @@
     <table>
       <thead><tr><th>#</th><th>Защита</th><th>ON (Block)</th><th>OFF</th><th>Monitor</th><th>Облако</th><th>Итог</th></tr></thead>
       <tbody>
-        <tr><td>12</td><td><b>Blind SQL Injection</b><small>BSQLI-001</small></td><td>16/16 → 403</td><td>4/16 прошли, 12 поймал SQLi***</td><td>16/16 записаны</td><td id="cloud-bsqli">—</td><td class="ok">Работает</td></tr>
-        <tr><td>13</td><td><b>SSRF &amp; Cloud Metadata</b><small>SSRF-001</small></td><td>16/16 → 403</td><td>16/16 прошли</td><td>16/16 записаны</td><td id="cloud-ssrf">—</td><td class="ok">Работает</td></tr>
-        <tr><td>14</td><td><b>Cloud Credential Files</b><small>CLOUD-001</small></td><td>16/16 → 403</td><td>16/16 прошли</td><td>16/16 записаны</td><td id="cloud-cred">—</td><td class="ok">Работает</td></tr>
-        <tr><td>15</td><td><b>XXE</b><small>XXE-001</small></td><td>10/10 → 403</td><td>6/10 прошли, 4 поймали SSRF/Traversal***</td><td>10/10 записаны</td><td id="cloud-xxe">—</td><td class="ok">Работает</td></tr>
-        <tr><td>16</td><td><b>Template Injection</b><small>SSTI-001</small></td><td>16/16 → 403</td><td>16/16 прошли</td><td>16/16 записаны</td><td id="cloud-ssti">—</td><td class="ok">Работает</td></tr>
-        <tr><td>17</td><td><b>Log4Shell / JNDI</b><small>JNDI-001</small></td><td>12/12 → 403</td><td>4/12 прошли, 8 поймал SSRF (ldap://, rmi://)***</td><td>12/12 записаны</td><td id="cloud-jndi">—</td><td class="ok">Работает</td></tr>
-        <tr><td>18</td><td><b>NoSQL Injection</b><small>NOSQL-001</small></td><td>14/14 → 403</td><td>14/14 прошли</td><td>14/14 записаны</td><td id="cloud-nosql">—</td><td class="ok">Работает</td></tr>
-        <tr><td>19</td><td><b>Credential Leak Prevention</b><small>LEAK-001, проверка ответов</small></td><td>ответ с ключом AWS → 502, ключ не ушёл</td><td>200, ключ виден клиенту</td><td>200 + событие LEAK-001</td><td id="cloud-leak">—</td><td class="ok">Работает</td></tr>
+        <tr><td>12</td><td><b>Blind SQL Injection</b><small>BSQLI-001</small></td><td>16/16 → 403</td><td>4/16 прошли, 12 поймал SQLi***</td><td>16/16 записаны</td><td id="cloud-bsqli">1/1 → 403</td><td class="ok">Работает</td></tr>
+        <tr><td>13</td><td><b>SSRF &amp; Cloud Metadata</b><small>SSRF-001</small></td><td>16/16 → 403</td><td>16/16 прошли</td><td>16/16 записаны</td><td id="cloud-ssrf">2/2 → 403 (в т.ч. десятичный IP)</td><td class="ok">Работает</td></tr>
+        <tr><td>14</td><td><b>Cloud Credential Files</b><small>CLOUD-001</small></td><td>16/16 → 403</td><td>16/16 прошли</td><td>16/16 записаны</td><td id="cloud-cred">1/1 → 403</td><td class="ok">Работает</td></tr>
+        <tr><td>15</td><td><b>XXE</b><small>XXE-001</small></td><td>10/10 → 403</td><td>6/10 прошли, 4 поймали SSRF/Traversal***</td><td>10/10 записаны</td><td id="cloud-xxe">1/1 → 403</td><td class="ok">Работает</td></tr>
+        <tr><td>16</td><td><b>Template Injection</b><small>SSTI-001</small></td><td>16/16 → 403</td><td>16/16 прошли</td><td>16/16 записаны</td><td id="cloud-ssti">1/1 → 403</td><td class="ok">Работает</td></tr>
+        <tr><td>17</td><td><b>Log4Shell / JNDI</b><small>JNDI-001</small></td><td>12/12 → 403</td><td>4/12 прошли, 8 поймал SSRF (ldap://, rmi://)***</td><td>12/12 записаны</td><td id="cloud-jndi">1/1 → 403 (в User-Agent)</td><td class="ok">Работает</td></tr>
+        <tr><td>18</td><td><b>NoSQL Injection</b><small>NOSQL-001</small></td><td>14/14 → 403</td><td>14/14 прошли</td><td>14/14 записаны</td><td id="cloud-nosql">1/1 → 403</td><td class="ok">Работает</td></tr>
+        <tr><td>19</td><td><b>Credential Leak Prevention</b><small>LEAK-001, проверка ответов</small></td><td>ответ с ключом AWS → 502, ключ не ушёл</td><td>200, ключ виден клиенту</td><td>200 + событие LEAK-001</td><td id="cloud-leak">только на стенде****</td><td class="ok">Работает</td></tr>
       </tbody>
     </table>
     </div>
-    <p class="note">Ложных срабатываний у облачных детекторов: 0 из 56 обычных запросов (ссылки на unsplash и chillibek.online, вес «0.5», «{{name}}», «${price}», «Kubernetes course», обычный XML заказа). Для проверки утечки в тестовую базу добавлялось блюдо, в описании которого случайно оказался ключ AWS. Так выглядит типичная ошибка конфигурации.</p>
+    <p class="note">Ложных срабатываний у облачных детекторов: 0 из 56 обычных запросов (ссылки на unsplash и chillibek.online, вес «0.5», «{{name}}», «${price}», «Kubernetes course», обычный XML заказа). Для проверки утечки в тестовую базу добавлялось блюдо, в описании которого случайно оказался ключ AWS. Так выглядит типичная ошибка конфигурации.<br>**** На проде утечку не воспроизводили: для этого пришлось бы записать ключ в боевую базу.</p>
   </section>
 
   <section>
@@ -118,7 +118,7 @@
       <li><b>Детекторы инъекций (SQLi, XSS, Traversal, CMD) отбили 64 из 64 атак</b>, включая обфускацию комментариями, URL- и двойное кодирование и HTML-сущности, без единого ложного срабатывания на 32 мирных запросах. Каждый детектор независим: если выключить один, остальные продолжают работать.</li>
       <li><b>Облачные защиты закрывают атаки, специфичные для облака.</b> SSRF к сервису метаданных (включая десятичную, шестнадцатеричную, восьмеричную и IPv6-запись адреса 169.254.169.254 и DNS-сервисы вроде nip.io), чтение файлов с облачными ключами, XXE, SSTI, Log4Shell с вложенной обфускацией и NoSQL-инъекции — все 101 атака заблокированы, ложных срабатываний нет. Слепая SQL-инъекция вынесена в отдельный детектор: она не возвращает данные в ответе, поэтому её узнают по функциям задержки и посимвольным сравнениям.</li>
       <li><b>WAF проверяет не только запросы, но и ответы.</b> Даже если из-за ошибки в базе или в коде в ответ попал ключ AWS, приватный ключ или файл сервисного аккаунта, Credential Leak Prevention не выпустит его наружу. Это последний рубеж на случай, когда атаку не распознали на входе.</li>
-      <li><b>Защита работает в облаке, а не только локально.</b> Боевой WAF на PythonAnywhere заблокировал все 10 атакующих запросов и пропустил обычный запрос к меню. Ответы приходят с заголовками безопасности (HSTS, X-Frame-Options, nosniff, CSP), а CORS разрешён только для chillibek.online.</li>
+      <li><b>Защита работает в облаке, а не только локально.</b> Боевой WAF на PythonAnywhere заблокировал все 19 атакующих запросов (10 базовых и 9 облачных) и пропустил обычный запрос к меню. Ответы приходят с заголовками безопасности (HSTS, X-Frame-Options, nosniff, CSP), а CORS разрешён только для chillibek.online.</li>
       <li><b>Защита входа сделана обязательной.</b> На проде выключить её нельзя (API отвечает 422), и даже в режиме Monitor 6-я неверная попытка входа получает 429. Аккаунт блокируется для всех IP, то есть распределённый подбор пароля тоже упирается в лимит.</li>
       <li><b>Защита эшелонирована.</b> Проверка HTTP-протокола, лимит размера во Flask и аудит изменений настроек работают независимо от тумблеров.</li>
       <li><b>Ограничения.</b> Детекторы построены на правилах, это не полноценный движок OWASP CRS, поэтому новые техники обхода нужно покрывать новыми правилами (см. <code>security/reports/bypass-results.txt</code>). Лимиты считаются по IP: пользователи за общим NAT, например в сети университета, делят один счётчик. Статические страницы на GitHub Pages идут мимо WAF; он защищает API ресторана и панель управления. Хранилище политики на SQLite — сознательный компромисс бесплатного тарифа PythonAnywhere: для большой нагрузки нужна серверная БД.</li>
