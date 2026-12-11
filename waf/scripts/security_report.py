@@ -73,7 +73,8 @@ def main():
         protected = measure(Client(wrapper, Response))
         store = wrapper.waf.state.policy_store
         before = store.read()
-        disabled = Policy(**{name:('monitor' if name == 'mode' else False) for name in Policy.model_fields})
+        bool_fields = {name for name, field in Policy.model_fields.items() if field.annotation is bool} - {'brute_force'}
+        disabled = Policy(**{name:('monitor' if name == 'mode' else False) for name in bool_fields}, mode='monitor')
         store.update(disabled, before['revision'], 'synthetic-benchmark')
         minimal = measure(Client(wrapper, Response))
         wrapper.close()

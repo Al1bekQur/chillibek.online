@@ -1,0 +1,12 @@
+{
+  "scope": "Evasion/bypass corpus written separately from the rules; 2 cases were fixed after the first run (see bypass-results-before.txt).",
+  "cases": 23,
+  "true_positives": 17,
+  "false_positives": 0,
+  "true_negatives": 6,
+  "false_negatives": 0,
+  "detection_rate_pct": 100.0,
+  "false_positive_rate_pct": 0.0
+}
+
+Пропусков и ложных срабатываний на этом корпусе нет.

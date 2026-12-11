@@ -62,6 +62,10 @@ def _sql(value):
             return True
         if re.search(r'\b(?:or|and)\s+[\s\x27\x22]*(?:\d+|[a-z_]+)[\s\x27\x22]*(?:=|<>|!=|\blike\b)\s*[\s\x27\x22]*(?:\d+|[a-z_]+)', text):
             return True
+        # MySQL treats || as OR and && as AND, so '||'1'='1 needs no keyword.
+        # Require a quote before the operator and a comparison after it.
+        if re.search(r'[\x27\x22]\s*(?:\|\||&&)\s*[\x27\x22]?\s*(?:\d+|[a-z_]+)\s*[\x27\x22]?\s*(?:=|<>|!=|\blike\b)', text):
+            return True
         if re.search(r'\b(?:pg_sleep|sleep|benchmark)\s*\(\s*\d|\bwaitfor\s+delay\b|\b(?:extractvalue|updatexml)\s*\(', text):
             return True
         if re.search(r'\b(?:or|and)\s+(?:true\b|exists\s*\(\s*select\b)|\b(?:randomblob|zeroblob)\s*\(\s*\d{6,}', text):
@@ -109,9 +113,25 @@ def _xss(value):
             bool(re.search(r'<\s*(?:script|iframe|object|embed)\b|\bon[a-z]+\s*=\s*[\x22\x27]?(?:alert|confirm|prompt|fetch|eval)\s*\(', value)))
 
 
+def _escapes_root(path):
+    # Net depth, like os.path.normpath: 'menu/soups/../salads' stays inside the
+    # base directory and is legitimate; '../x' or 'a/../../x' climbs out of it.
+    depth = 0
+    for segment in path.split('/'):
+        if segment == '..':
+            depth -= 1
+            if depth < 0:
+                return True
+        elif segment not in ('', '.'):
+            depth += 1
+    return False
+
+
 def _traversal(value):
     path = value.replace('\\', '/')
-    return bool(re.search(r'(?:^|[/\s=])\.\.(?:/|$)|(?:^|[/\s=])(?:etc/(?:passwd|shadow)|proc/self|windows/(?:win.ini|system32))\b|\b[a-z]:/', path)
+    if any(_escapes_root(token) for token in re.split(r'[\s=?&;,:\x22\x27()<>|]+', path) if '..' in token):
+        return True
+    return bool(re.search(r'(?:^|[/\s=])(?:etc/(?:passwd|shadow)|proc/self|windows/(?:win.ini|system32))\b|\b[a-z]:/', path)
                 or re.search(r'(?:^|/)(?:\.env(?:\.[\w-]+)?|\.git|id_rsa|wp-config\.php)(?:$|[/\s?])', path))
 
 

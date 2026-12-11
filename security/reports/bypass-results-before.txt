@@ -1,0 +1,19 @@
+{
+  "scope": "Independent evasion/bypass corpus, not used to tune any rule.",
+  "cases": 23,
+  "true_positives": 16,
+  "false_positives": 1,
+  "true_negatives": 5,
+  "false_negatives": 1,
+  "detection_rate_pct": 94.12,
+  "false_positive_rate_pct": 16.67
+}
+
+НЕ обнаружено (ограничения, честно фиксируем в дипломе):
+  [sql_injection] "'||'1'='1"
+
+Ложные срабатывания:
+  [path_traversal] 'menu/soups/../salads'
+
+(Первый прогон до исправлений: ветка design/menu, коммит be992fe + незакоммиченные изменения.
+Пересохранено в UTF-8: исходный вывод через ">" в PowerShell был в UTF-16 с испорченной кириллицей.)

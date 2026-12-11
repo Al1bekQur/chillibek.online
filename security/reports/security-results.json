@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-10-23T10:10:01.123745+00:00",
+  "generated_at": "2026-12-07T18:04:30.494472+00:00",
   "python": "3.11.9",
   "scope": "Local synthetic corpus and single-process WSGI benchmark; not production effectiveness or capacity.",
   "corpus": {
@@ -13,72 +13,44 @@
   },
   "detector_latency": {
     "samples": 55,
-    "mean_ms": 0.0557,
-    "median_ms": 0.0144,
-    "p95_ms": 0.2096
+    "mean_ms": 0.0766,
+    "median_ms": 0.0187,
+    "p95_ms": 0.2606
   },
   "wsgi_latency": {
     "raw_flask": {
       "samples": 40,
-      "mean_ms": 0.1699,
-      "median_ms": 0.1632,
-      "p95_ms": 0.2062
+      "mean_ms": 0.1728,
+      "median_ms": 0.1588,
+      "p95_ms": 0.2474
     },
     "all_modules_on": {
       "samples": 40,
-      "mean_ms": 50.9213,
-      "median_ms": 45.5246,
-      "p95_ms": 86.0555
+      "mean_ms": 44.5824,
+      "median_ms": 44.1667,
+      "p95_ms": 50.0179
     },
     "optional_modules_off": {
       "samples": 40,
-      "mean_ms": 37.5933,
-      "median_ms": 37.4396,
-      "p95_ms": 39.2232
+      "mean_ms": 29.6866,
+      "median_ms": 18.683,
+      "p95_ms": 91.9663
     },
-    "on_over_raw_mean_ms": 50.7514,
-    "on_over_raw_pct": 29871.34
+    "on_over_raw_mean_ms": 44.4096,
+    "on_over_raw_pct": 25700.0
   },
   "python_tests": {
-    "tests": 212,
+    "tests": 367,
     "failures": 0,
     "errors": 0,
     "skipped": 0
   },
   "tools": {
     "bandit": {
-      "findings": [
-        {
-          "id": "B608",
-          "severity": "MEDIUM",
-          "file": "backend/server.py",
-          "line": 398
-        },
-        {
-          "id": "B608",
-          "severity": "MEDIUM",
-          "file": "backend/tools/import_sqlite_to_postgres.py",
-          "line": 48
-        },
-        {
-          "id": "B608",
-          "severity": "MEDIUM",
-          "file": "backend/tools/import_sqlite_to_postgres.py",
-          "line": 101
-        },
-        {
-          "id": "B105",
-          "severity": "LOW",
-          "file": "waf/scripts/start_dashboard.py",
-          "line": 22
-        }
-      ],
-      "scan_errors": []
+      "status": "not run"
     },
     "pip-audit": {
-      "packages": 46,
-      "advisory_records": 0,
-      "skipped": []
+      "status": "not run"
     },
     "unavailable": [
       "Semgrep CE (not installed)",
