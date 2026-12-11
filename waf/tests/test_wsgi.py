@@ -535,3 +535,56 @@ def test_every_control_hot_reload_persistence_and_independence(staging, field, c
     assert existing_worker.waf.state.policy_store.read()['policy'] == baseline
     with sqlite3.connect(settings.policy_path) as connection:
         assert connection.execute("SELECT COUNT(*) FROM configuration_audit WHERE action='update'").fetchone()[0] == 2
+
+
+EDGE_SECRET = 'synthetic-edge-secret-at-least-32-characters'
+
+
+def test_cloudflare_edge_client_ip_rate_limits_real_clients(staging):
+    _, _, settings, restaurant = staging
+    wrapper = protect_wsgi(restaurant, replace(settings, rate_limit_requests=1, edge_proxy_secret=EDGE_SECRET),
+                           trust_pythonanywhere_proxy=True)
+    client = StagingClient(wrapper, Response)
+    # PythonAnywhere sees every Worker request from a Cloudflare address.
+    edge = {'X-Real-IP': '104.16.0.1', 'X-Chillibek-Edge-Secret': EDGE_SECRET}
+    assert client.get('/api/menu', headers={**edge, 'X-Chillibek-Client-IP': '192.0.2.10'}).status_code == 200
+    assert client.get('/api/menu', headers={**edge, 'X-Chillibek-Client-IP': '192.0.2.10'}).status_code == 429
+    # A different visitor behind the same Cloudflare address keeps its own budget.
+    assert client.get('/api/menu', headers={**edge, 'X-Chillibek-Client-IP': '192.0.2.11'}).status_code == 200
+    assert client.get('/api/menu', headers={**edge, 'X-Chillibek-Client-IP': 'not-an-ip'}).status_code == 503
+
+
+def test_cloudflare_edge_header_is_ignored_without_the_secret(staging):
+    _, _, settings, restaurant = staging
+    wrapper = protect_wsgi(restaurant, replace(settings, rate_limit_requests=1, edge_proxy_secret=EDGE_SECRET),
+                           trust_pythonanywhere_proxy=True)
+    client = StagingClient(wrapper, Response)
+    forged = {'X-Real-IP': '198.51.100.7', 'X-Chillibek-Edge-Secret': 'wrong-secret'}
+    assert client.get('/api/menu', headers={**forged, 'X-Chillibek-Client-IP': '192.0.2.20'}).status_code == 200
+    # Rotating the forged client IP must not reset the direct visitor's limit.
+    assert client.get('/api/menu', headers={**forged, 'X-Chillibek-Client-IP': '192.0.2.21'}).status_code == 429
+
+
+def test_cloudflare_edge_required_refuses_origin_bypass_and_hides_secret(staging):
+    _, _, settings, restaurant = staging
+    seen = {}
+
+    @restaurant.before_request
+    def capture_headers():
+        seen.update({k.lower(): v for k, v in request.headers.items()})
+
+    wrapper = protect_wsgi(restaurant, replace(settings, edge_proxy_secret=EDGE_SECRET, edge_proxy_required=True),
+                           trust_pythonanywhere_proxy=True)
+    client = StagingClient(wrapper, Response)
+    assert client.get('/api/menu', headers={'X-Real-IP': '198.51.100.8'}).status_code == 403
+    edge = {'X-Real-IP': '104.16.0.1', 'X-Chillibek-Edge-Secret': EDGE_SECRET, 'X-Chillibek-Client-IP': '192.0.2.30'}
+    assert client.get('/api/menu', headers=edge).status_code == 200
+    assert 'x-chillibek-edge-secret' not in seen and 'x-chillibek-client-ip' not in seen
+
+
+def test_cloudflare_edge_rejects_weak_or_missing_secret(staging):
+    _, _, settings, restaurant = staging
+    with pytest.raises(ValueError):
+        protect_wsgi(restaurant, replace(settings, edge_proxy_secret='short'))
+    with pytest.raises(ValueError):
+        protect_wsgi(restaurant, replace(settings, edge_proxy_required=True))

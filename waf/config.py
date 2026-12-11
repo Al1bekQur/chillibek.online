@@ -36,5 +36,10 @@ class WAFSettings:
     trusted_proxy_ips: tuple[str, ...] = tuple(
         part.strip() for part in os.getenv('WAF_TRUSTED_PROXY_IPS', '').split(',') if part.strip()
     )
+    # Cloudflare Worker edge (deploy/cloudflare-worker). Requests carrying this
+    # shared secret take their client IP from X-Chillibek-Client-IP.
+    edge_proxy_secret: str | None = os.getenv('WAF_EDGE_PROXY_SECRET') or None
+    # When true, requests that bypass the edge are refused before inspection.
+    edge_proxy_required: bool = os.getenv('WAF_EDGE_PROXY_REQUIRED', 'false').lower() == 'true'
     serve_frontend: bool = os.getenv('WAF_SERVE_FRONTEND', 'false').lower() == 'true'
     csp_report_max_bytes: int = 8192

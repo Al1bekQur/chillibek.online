@@ -1,0 +1,11 @@
+# Конфигурация для `npx wrangler deploy`. Секрет сюда НЕ пишем:
+#   npx wrangler secret put EDGE_SECRET
+name = "chillibek-edge"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+ORIGIN = "https://kali.pythonanywhere.com"
+
+# Раскомментируй после переноса DNS домена chillibek.online в Cloudflare:
+# routes = [{ pattern = "app.chillibek.online", custom_domain = true }]

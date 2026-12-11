@@ -5,6 +5,7 @@ The exported wrapper, rather than the raw Flask application, must be the public
 WSGI entry point. See PYTHONANYWHERE_WAF.md before changing a live entry point.
 """
 import asyncio
+import hmac
 import ipaddress
 import os
 import threading
@@ -91,6 +92,12 @@ class ProtectedWSGI:
         self._adapter_lock = threading.Lock()
         self.trust_pythonanywhere_proxy = trust_pythonanywhere_proxy
         self.trusted_proxy_ips = {str(ipaddress.ip_address(ip)) for ip in settings.trusted_proxy_ips}
+        self.edge_proxy_secret = settings.edge_proxy_secret
+        self.edge_proxy_required = settings.edge_proxy_required
+        if self.edge_proxy_secret is not None and len(self.edge_proxy_secret) < 32:
+            raise ValueError('WAF_EDGE_PROXY_SECRET must be at least 32 characters.')
+        if self.edge_proxy_required and not self.edge_proxy_secret:
+            raise ValueError('WAF_EDGE_PROXY_REQUIRED needs WAF_EDGE_PROXY_SECRET.')
 
     @property
     def adapter(self):
@@ -142,6 +149,21 @@ class ProtectedWSGI:
                                 status=503, content_type='application/json')(environ, start_response)
             environ['REMOTE_ADDR'] = client
             environ['wsgi.url_scheme'] = scheme
+        # Edge headers are always removed so neither the WAF log nor Flask sees them.
+        edge_secret = environ.pop('HTTP_X_CHILLIBEK_EDGE_SECRET', None)
+        edge_client = environ.pop('HTTP_X_CHILLIBEK_CLIENT_IP', None)
+        if self.edge_proxy_secret:
+            if edge_secret is not None and hmac.compare_digest(
+                    edge_secret.encode(), self.edge_proxy_secret.encode()):
+                try:
+                    environ['REMOTE_ADDR'] = str(ipaddress.ip_address(edge_client or ''))
+                except ValueError:
+                    return Response('{"detail":"Trusted client metadata unavailable."}',
+                                    status=503, content_type='application/json')(environ, start_response)
+            elif self.edge_proxy_required:
+                # Cheap refusal for traffic that bypasses Cloudflare to hit the origin.
+                return Response('{"detail":"Use the protected edge address."}',
+                                status=403, content_type='application/json')(environ, start_response)
         return self.adapter(environ, start_response)
 
     def close(self):
