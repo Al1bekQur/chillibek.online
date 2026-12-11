@@ -16,6 +16,7 @@ from werkzeug.security import generate_password_hash
 
 from waf.app import create_app
 from waf.config import WAFSettings
+from waf.rules import CLOUD_CATEGORIES as CLOUD_REQUEST_KEYS
 from waf.policy import Policy, PolicyStore
 from waf.rules import inspect_values
 
@@ -64,7 +65,9 @@ async def test_attack_wire_variants_and_real_policy(engine, case):
     category, value = case['category'], case['value']
     expected = {'sql_injection':'SQLI-001', 'xss':'XSS-001', 'path_traversal':'TRAV-001', 'command_injection':'CMD-001'}[category]
     # Isolate each rule so another category cannot hide a disabled-module defect.
-    apply(app, **{key: key == category for key in ['sql_injection','xss','path_traversal','command_injection']})
+    # Cloud detectors overlap on purpose (e.g. SLEEP() is also blind SQLi), so
+    # switch them off too when isolating one classic category.
+    apply(app, **{key: key == category for key in ['sql_injection','xss','path_traversal','command_injection', *CLOUD_REQUEST_KEYS]})
     for transformed in [value, quote(quote(value, safe=''), safe='')]:
         assert (await client.post('/api/orders', json={'nested': [{'text': transformed}]})).status_code == 403
         assert expected in json.loads(settings.log_path.read_text().splitlines()[-1])['matched_rules']

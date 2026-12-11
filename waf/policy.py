@@ -28,6 +28,14 @@ class Policy(BaseModel):
     command_injection: StrictBool = True
     brute_force: StrictBool = True
     bot_detection: StrictBool = True
+    blind_sql_injection: StrictBool = True
+    ssrf: StrictBool = True
+    cloud_credentials: StrictBool = True
+    xxe: StrictBool = True
+    ssti: StrictBool = True
+    jndi_injection: StrictBool = True
+    nosql_injection: StrictBool = True
+    credential_leak: StrictBool = True
     csp: CSPPolicy = CSPPolicy()
     rate_limit_requests: StrictInt = Field(default=120, ge=1, le=10000)
     rate_limit_window_seconds: StrictInt = Field(default=60, ge=1, le=3600)
@@ -48,6 +56,12 @@ class Policy(BaseModel):
         if self.login_max_lockout_seconds < self.login_initial_lockout_seconds:
             raise ValueError("Maximum lockout duration must be at least the initial duration.")
         return self
+
+
+CLOUD_POLICY_KEYS = frozenset({
+    'blind_sql_injection', 'ssrf', 'cloud_credentials', 'xxe', 'ssti',
+    'jndi_injection', 'nosql_injection', 'credential_leak',
+})
 
 
 class PolicyUpdate(BaseModel):
@@ -155,7 +169,9 @@ class PolicyStore:
         raw = row[0]
         try:
             legacy = json.loads(raw)
-            current_keys = set(Policy.model_fields)
+            all_keys = set(Policy.model_fields)
+            # Every earlier schema predates the cloud controls, which are added together.
+            current_keys = all_keys - CLOUD_POLICY_KEYS
             pre_csp_keys = current_keys - {'csp'}
             new_fields = {
                 'bot_detection_limit', 'bot_detection_window_seconds',
@@ -181,7 +197,12 @@ class PolicyStore:
                 frozenset(current_keys - {'command_injection', 'brute_force', 'bot_detection'}),
                 frozenset(pre_csp_keys),
                 frozenset(pre_csp_keys - {'command_injection', 'brute_force', 'bot_detection'}),
+                frozenset(current_keys),
             }
+            # A schema that already carries the cloud controls but lacks an older
+            # field is upgraded the same way; the cloud keys never decide it.
+            legacy_keys |= {keys | CLOUD_POLICY_KEYS for keys in legacy_keys}
+            legacy_keys.discard(frozenset(all_keys))  # Already current: nothing to upgrade.
             if isinstance(legacy, dict) and frozenset(legacy) in legacy_keys:
                 upgraded = Policy.model_validate({**Policy().model_dump(), **legacy})
                 connection.execute('BEGIN IMMEDIATE')
@@ -190,7 +211,7 @@ class PolicyStore:
                     (upgraded.model_dump_json(), now(), 'schema-migration', raw)).rowcount
                 if changed:
                     self._audit(connection, 'schema-migration', 'schema_upgrade', {
-                        'added': sorted(current_keys - set(legacy)),
+                        'added': sorted(all_keys - set(legacy)),
                     })
                 connection.commit()
         except ValueError:

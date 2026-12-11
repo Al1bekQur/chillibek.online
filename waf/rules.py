@@ -7,6 +7,7 @@ from html.parser import HTMLParser
 from urllib.parse import unquote_plus
 
 from .parsing import InvalidInspectionInput
+from .cloud_rules import REQUEST_DETECTORS as CLOUD_DETECTORS
 
 
 @dataclass(frozen=True)
@@ -22,7 +23,16 @@ RULES = [
     DetectionRule('XSS-001', 'xss', 6, 'Executable HTML elements, event attributes and unsafe URL schemes.'),
     DetectionRule('TRAV-001', 'path_traversal', 6, 'Canonical traversal segments and sensitive file paths.'),
     DetectionRule('CMD-001', 'command_injection', 6, 'Shell command substitution and chained command execution.'),
+    DetectionRule('BSQLI-001', 'blind_sql_injection', 6, 'Time-based, boolean-inference, conditional-error and out-of-band SQL injection.'),
+    DetectionRule('SSRF-001', 'ssrf', 6, 'Cloud metadata endpoints, internal/obfuscated addresses and dangerous URL schemes.'),
+    DetectionRule('CLOUD-001', 'cloud_credentials', 6, 'Cloud credential files, orchestration secrets and credential environment variables.'),
+    DetectionRule('XXE-001', 'xxe', 6, 'XML external entities, DOCTYPE SYSTEM/PUBLIC identifiers and XInclude.'),
+    DetectionRule('SSTI-001', 'ssti', 6, 'Server-side template expressions (Jinja2, Twig, Freemarker, Velocity, SpEL, ERB).'),
+    DetectionRule('JNDI-001', 'jndi_injection', 6, 'Log4Shell JNDI lookups, including nested-lookup obfuscation.'),
+    DetectionRule('NOSQL-001', 'nosql_injection', 6, 'NoSQL operator injection ($ne, $where, $regex) and server-side JavaScript.'),
 ]
+CLOUD_CATEGORIES = tuple(CLOUD_DETECTORS)
+REQUEST_CATEGORIES = ('sql_injection', 'xss', 'path_traversal', 'command_injection') + CLOUD_CATEGORIES
 
 
 def normalize_for_detection(value: str) -> str:
@@ -147,7 +157,7 @@ def _command(value):
     return bool(re.search(separator + r'(?:' + distinct + r'|' + ambiguous + continuation + r')', value))
 
 
-DETECTORS = {'sql_injection': _sql, 'xss': _xss, 'path_traversal': _traversal, 'command_injection': _command}
+DETECTORS = {'sql_injection': _sql, 'xss': _xss, 'path_traversal': _traversal, 'command_injection': _command, **CLOUD_DETECTORS}
 
 
 def inspect_values(values: list[str], enabled_categories: set[str] | None = None) -> tuple[list[str], int]:

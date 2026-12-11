@@ -5,6 +5,14 @@
     ['xss', 'XSS Protection', 'Detect script tags, event handlers, and JavaScript URLs.'],
     ['path_traversal', 'Path Traversal Protection', 'Detect encoded traversal sequences and sensitive file paths.'],
     ['command_injection', 'Command Injection Protection', 'Detect shell substitution and chained executable commands.'],
+    ['blind_sql_injection', 'Blind SQL Injection Protection', 'Detect time-based (SLEEP, pg_sleep, WAITFOR), boolean-inference, conditional-error and out-of-band SQL injection.'],
+    ['ssrf', 'SSRF & Cloud Metadata Protection', 'Block requests that point the server at 169.254.169.254, metadata.google.internal, internal or obfuscated addresses, and gopher/file URLs.'],
+    ['cloud_credentials', 'Cloud Credential File Protection', 'Detect access to ~/.aws/credentials, kubeconfig, Kubernetes service-account tokens, docker.sock and cloud secret variables.'],
+    ['xxe', 'XXE Protection', 'Detect XML external entities, DOCTYPE SYSTEM/PUBLIC identifiers and XInclude.'],
+    ['ssti', 'Template Injection Protection', 'Detect server-side template expressions such as {{7*7}}, ${...}, <%= %> and SpEL.'],
+    ['jndi_injection', 'Log4Shell / JNDI Protection', 'Detect ${jndi:...} lookups, including nested-lookup obfuscation.'],
+    ['nosql_injection', 'NoSQL Injection Protection', 'Detect MongoDB-style operators ($ne, $where, $regex) and server-side JavaScript.'],
+    ['credential_leak', 'Credential Leak Prevention', 'Inspect responses and block cloud access keys, private keys and service-account files from leaving the backend.'],
     ['suspicious_headers', 'Suspicious Header Detection', 'Detect method-override headers. Unsafe HTTP framing is always rejected.'],
     ['rate_limiting', 'Global and Route Rate Limiting', 'Limit request bursts per client IP and route.'],
     ['request_size', 'Request Size Protection', 'Apply the configured body-size limit. A hard resource ceiling always remains active.'],
@@ -52,7 +60,7 @@
     return box;
   }
   modules.forEach(([key, label, description], index) => {
-    const heading = {sql_injection: 'Request content', rate_limiting: 'Resource limits', brute_force: 'Behavior and login abuse'}[key];
+    const heading = {sql_injection: 'Request content', blind_sql_injection: 'Cloud attack surface', suspicious_headers: 'Protocol and headers', rate_limiting: 'Resource limits', brute_force: 'Behavior and login abuse'}[key];
     if (heading) {
       const group = document.createElement('h3'); group.className = 'nav-label'; group.textContent = heading;
       $('rules').appendChild(group);

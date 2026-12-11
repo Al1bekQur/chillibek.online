@@ -32,6 +32,8 @@ EXTRA_RULES = [
      'description': 'Shared per-account and per-IP escalating login lockouts.'},
     {'rule_id': 'BOT-001', 'category': 'bot_detection', 'score': 5,
      'description': 'Repeated missing-endpoint probing, independent of User-Agent.'},
+    {'rule_id': 'LEAK-001', 'category': 'credential_leak', 'score': 5,
+     'description': 'Response inspection: cloud access keys, private keys and service-account files never leave the backend.'},
 ]
 
 

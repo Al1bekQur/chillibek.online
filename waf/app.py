@@ -16,7 +16,8 @@ from fastapi.exceptions import RequestValidationError
 from .config import WAFSettings
 from .dashboard import dashboard_router, require_dashboard_auth
 from .policy import Policy, PolicyStore
-from .rules import inspect_headers, inspect_values
+from .rules import RULES, REQUEST_CATEGORIES, inspect_headers, inspect_values
+from .cloud_rules import credential_leak
 from .parsing import request_values
 from .protocol import ProtocolGuard
 from .settings_api import settings_router
@@ -38,6 +39,7 @@ HOP_BY_HOP_HEADERS = {
 }
 SENSITIVE_HEADERS = {"authorization", "cookie", "set-cookie", "x-api-key"}
 INSPECTED_HEADERS = {"user-agent", "content-type", "accept", "referer"}
+RULE_SCORES = {rule.rule_id: rule.score for rule in RULES}
 
 
 def create_app(settings: WAFSettings | None = None) -> FastAPI:
@@ -178,12 +180,20 @@ def create_app(settings: WAFSettings | None = None) -> FastAPI:
             matched_rules.append("SIZE-001")
             risk_score += 10
         enabled = set() if policy.mode == "disabled" else {
-            name for name in ("sql_injection", "xss", "path_traversal", "command_injection")
-            if getattr(policy, name)
+            name for name in REQUEST_CATEGORIES if getattr(policy, name)
         }
         try:
             values = _collect_inspection_values(path, request, body)
             detected, score = inspect_values(values, enabled)
+            referer = request.headers.get('referer')
+            if referer is not None:
+                # A Referer naturally holds the visitor's own page URL (possibly a
+                # local development origin), so it is not an SSRF target. It is
+                # still inspected by every other detector.
+                extra, _ = inspect_values([referer], enabled - {'ssrf'})
+                added = [rule for rule in extra if rule not in detected]
+                detected = detected + added
+                score += sum(RULE_SCORES[rule] for rule in added)
         except (ValueError, UnicodeError, RecursionError):
             _write_log(settings, request, 'blocked', ['PARSE-001'], 0, 400, policy)
             return JSONResponse({'detail': 'Malformed request data.'}, status_code=400)
@@ -247,6 +257,16 @@ def create_app(settings: WAFSettings | None = None) -> FastAPI:
             store.over_limit('probes', ip, policy.bot_detection_limit, policy.bot_detection_window_seconds)
             matched_rules.append('BOT-PROBE-001')
 
+        if (policy.mode != "disabled" and policy.credential_leak and
+                credential_leak(upstream_response.content, upstream_response.headers.get("content-type", ""))):
+            # Data-loss prevention: never let cloud keys or private keys leave
+            # the backend, whatever bug or misconfiguration put them in a response.
+            matched_rules.append('LEAK-001')
+            risk_score += settings.block_threshold
+            if policy.mode == "block":
+                _write_log(settings, request, "blocked", matched_rules, risk_score, 502, policy)
+                return JSONResponse({"success": False, "message": "Response blocked by WAF: credential leak prevented."},
+                                    status_code=502)
         response_headers = _response_headers(upstream_response.headers)
         decision = 'blocked' if context.blocked else 'detected' if matched_rules else 'allowed'
         _write_log(settings, request, decision, matched_rules, risk_score, upstream_response.status_code, policy)
@@ -282,7 +302,7 @@ def _collect_inspection_values(path: str, request: Request, body: bytes) -> list
     values = request_values('/' + path, request.url.query, request.headers.get('content-type', ''), body)
     values.append(request.scope.get('raw_path', b'').decode('utf-8', 'replace'))
     for name, value in request.headers.items():
-        if name.lower() in INSPECTED_HEADERS:
+        if name.lower() in INSPECTED_HEADERS - {"referer"}:
             values.append(value)
     return values
 
