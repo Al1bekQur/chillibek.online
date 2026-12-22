@@ -1,0 +1,33 @@
+:root { --bg: #050506; --ink: #f1efe9; --body: "Geologica", "Segoe UI", sans-serif; }
+html, body { height: 100%; }
+body { overflow: hidden; }
+canvas.stage { opacity: 0; transition: opacity 1.4s; }
+.live canvas.stage { opacity: 1; }
+.portals { position: fixed; inset: 0; display: flex; }
+.portals a {
+  position: relative; flex: 1 1 0; min-width: 0; text-decoration: none; color: var(--ink);
+  display: flex; flex-direction: column; justify-content: flex-end; gap: .7rem;
+  padding: clamp(1.25rem, 5vh, 3rem) clamp(1rem, 2.6vw, 2.6rem); transition: color .4s;
+}
+.live .portals a { position: absolute; top: 0; bottom: 0; left: 0; }
+.portals h2 { line-height: .92; font-weight: 800; white-space: nowrap; }
+.portals p { font-size: 1.0625rem; max-width: 20rem; line-height: 1.4; }
+.portals a:focus-visible { outline: 3px solid; outline-offset: -14px; }
+.hole h2 { font-family: "Sofia Sans Extra Condensed", "Arial Narrow", sans-serif; font-size: min(6.4vw, 6rem); text-transform: uppercase; }
+.metal h2 { font-family: "Unbounded", sans-serif; font-size: min(3.7vw, 3.5rem); }
+.zoom h2 { font-weight: 600; font-size: min(3.5vw, 3.3rem); letter-spacing: -.035em; }
+.portals .metal { color: #17181b; }
+.hole, .zoom { text-shadow: 0 0 16px #000, 0 0 5px rgb(0 0 0 / .8); }
+.metal { background: #cfccc5; }
+.live .metal { background: none; text-shadow: 0 0 12px #d5d2cb, 0 0 4px #d5d2cb; }
+.zoom { background: #0d1030; } .live .zoom { background: none; }
+.leaving .portals h2, .leaving .portals p { opacity: 0; transition: opacity .25s; }
+
+@media (max-aspect-ratio: 1/1) {
+  .portals h2 br { display: none; }
+  .portals { flex-direction: column; }
+  .live .portals a { right: 0; bottom: auto; }
+  .portals a { padding: 1rem 1.25rem 1.4rem; gap: .35rem; }
+  .hole h2 { font-size: min(13vw, 5rem); } .metal h2 { font-size: min(8vw, 3.2rem); } .zoom h2 { font-size: min(8vw, 3.2rem); }
+  .portals p { font-size: .95rem; }
+}

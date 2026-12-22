@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ртуть</title>
+<meta name="description" content="Интерфейс из жидкого металла: его можно пролить, собрать и заморозить.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;800&display=swap">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-env="studio">
+<canvas class="stage" id="gl" aria-hidden="true"></canvas>
+<nav class="bar"><a href="../index.html">Все анимации</a></nav>
+
+<button class="blob menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="menu"><span>Меню</span></button>
+<div class="menu" id="menu" inert>
+  <a class="blob" href="../blackhole/index.html"><span>Чёрная дыра</span></a>
+  <a class="blob" href="../zoom/index.html"><span>Бесконечный зум</span></a>
+  <button class="blob" id="sound" type="button" aria-pressed="false">Включить звук</button>
+</div>
+
+<main>
+  <h1 id="title">Ртуть</h1>
+  <div class="row">
+    <p class="lede">Тяните капли, нажимайте на пустое место, меняйте температуру.</p>
+    <button class="blob big" id="spill" type="button"><span>Пролить</span></button>
+  </div>
+  <div class="row foot">
+    <fieldset class="envs"><legend>Что отражается</legend>
+      <button class="blob" type="button" data-set="studio" aria-pressed="true"><span>Студия</span></button>
+      <button class="blob" type="button" data-set="sunset" aria-pressed="false"><span>Закат</span></button>
+      <button class="blob" type="button" data-set="aurora" aria-pressed="false"><span>Сияние</span></button>
+      <button class="blob" type="button" data-set="camera" aria-pressed="false"><span>Вы</span></button>
+    </fieldset>
+    <label class="temp"><span class="cap">Температура <output id="deg">20 °C</output></span>
+      <span class="track" id="track"><input id="temp" type="range" min="-60" max="60" value="20" step="1"></span>
+    </label>
+  </div>
+  <p class="status" id="status" role="status"></p>
+</main>
+
+<div class="fallback"><p>Браузер не смог включить WebGL2, без него ртуть не потечёт.<br>Попробуйте свежий Chrome, Edge или Firefox. <a href="../index.html">Назад</a></p></div>
+<script src="../shared/gl.js"></script>
+<script src="../shared/audio.js"></script>
+<script src="scene.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

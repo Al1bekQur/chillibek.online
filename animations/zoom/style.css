@@ -1,0 +1,27 @@
+:root { --bg: #04050a; --ink: #f2f0ea; --body: "Geologica", "Segoe UI", sans-serif; --pad: clamp(1rem, 2.5vw, 2.25rem); }
+body { overflow: hidden; touch-action: none; user-select: none; cursor: ns-resize; font-weight: 400; text-shadow: 0 0 10px rgb(0 0 0 / .75), 0 0 3px rgb(0 0 0 / .6); }
+.intro { position: fixed; z-index: 5; left: var(--pad); top: 50%; translate: 0 -50%; max-width: min(34rem, 82vw); transition: opacity .9s, scale .9s cubic-bezier(.4,0,1,1); transform-origin: 60vw 50%; pointer-events: none; }
+.intro h1 { font-size: clamp(2.8rem, 7.2vw, 6.6rem); line-height: .98; font-weight: 600; letter-spacing: -.035em; }
+.intro p { margin-top: 1.4rem; font-size: 1.125rem; max-width: 22rem; }
+.intro.gone { opacity: 0; scale: 3; }
+.hud { position: fixed; z-index: 5; left: var(--pad); bottom: clamp(1.25rem, 4vh, 2.5rem); pointer-events: none; }
+.scale { font-size: clamp(2rem, 4vw, 3.2rem); font-weight: 300; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.scale sup { font-size: .55em; font-weight: 500; vertical-align: baseline; position: relative; top: -.72em; }
+.name { font-size: 1.125rem; font-weight: 500; }
+.lap { font-size: .9rem; min-height: 1.4em; opacity: .75; }
+.worlds { position: fixed; z-index: 6; right: var(--pad); top: 50%; translate: 0 -50%; display: grid; justify-items: end; }
+.worlds button { display: flex; align-items: center; gap: .8rem; min-height: 40px; font-size: .9375rem; opacity: .62; text-shadow: inherit; transition: opacity .3s; }
+.worlds button::after { content: ""; width: 14px; height: 2px; background: currentColor; transition: width .35s cubic-bezier(.2,.8,.2,1); }
+.worlds button:hover, .worlds [aria-current] { opacity: 1; }
+.worlds [aria-current]::after { width: 40px; }
+.pause { position: fixed; z-index: 6; right: var(--pad); bottom: clamp(1.25rem, 4vh, 2.5rem); min-height: 44px; font-size: .9375rem; text-shadow: inherit; opacity: .8; }
+.pause:hover { opacity: 1; }
+.loading { position: fixed; inset: 0; z-index: 15; display: grid; place-content: center; background: var(--bg); font-size: 1.125rem; transition: opacity 1.2s; }
+.loading.gone { opacity: 0; pointer-events: none; }
+.no-gl .loading { display: none; }
+@media (max-width: 700px) {
+  .intro { top: 26%; }
+  .intro p { max-width: 16.5rem; font-size: 1rem; }
+  .worlds span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .worlds button { min-height: 44px; min-width: 44px; justify-content: flex-end; }
+}

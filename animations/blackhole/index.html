@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Чёрная дыра</title>
+<meta name="description" content="Страница, которая падает в чёрную дыру вместе с вами.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@500;800&family=Sofia+Sans:wght@400;600&display=swap">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas class="stage" id="gl" aria-hidden="true"></canvas>
+
+<nav class="bar"><a href="../index.html">Все анимации</a><button id="sound" type="button" aria-pressed="false">Включить звук</button></nav>
+
+<main id="journey">
+  <section class="page" id="outside">
+    <h1><span data-fall>Чёрная</span> <span data-fall>дыра</span></h1>
+    <p class="note" data-fall>Эта страница уже падает. Листайте вниз, и буквы сорвутся первыми.</p>
+    <button class="go" id="fall" type="button" data-fall data-box>Упасть внутрь</button>
+  </section>
+
+  <p class="line" data-at=".27">Свет больше не летит прямо</p>
+  <p class="line" data-at=".40">Вся вселенная осталась там</p>
+  <p class="line" data-at=".56">Здесь всё, что упало до вас</p>
+  <p class="line" data-at=".665">И все слова, которые вы читали</p>
+
+  <section class="page other" id="beyond" inert>
+    <h2><span data-fall>Белая</span> <span data-fall>дыра</span></h2>
+    <p class="note" data-fall>В чёрную нельзя не упасть. В белую нельзя войти. Она вернула страницу, но перепутала цвета.</p>
+    <button class="go" id="again" type="button" data-fall data-box>Упасть ещё раз</button>
+  </section>
+</main>
+
+<dl class="clocks" id="clocks">
+  <div><dt>У вас прошло</dt><dd id="mine">0 с</dd></div>
+  <div><dt>Снаружи прошло</dt><dd id="theirs">0 с</dd></div>
+</dl>
+
+<div class="fallback"><p>Браузер не смог включить WebGL2, без него дыра не появится.<br>Попробуйте свежий Chrome, Edge или Firefox. <a href="../index.html">Назад</a></p></div>
+<script src="../shared/gl.js"></script>
+<script src="../shared/audio.js"></script>
+<script src="scene.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

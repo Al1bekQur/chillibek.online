@@ -1,0 +1,34 @@
+:root { --bg: #050506; --ink: #edebe6; --body: "Sofia Sans", "Segoe UI", sans-serif; --head: "Sofia Sans Extra Condensed", "Arial Narrow", Impact, sans-serif; }
+#journey { height: 1000vh; }
+.page { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+.page h1, .page h2 { font: 800 min(14.5vw, 30vh)/.8 var(--head); text-transform: uppercase; }
+.page h1 span, .page h2 span { position: absolute; line-height: .8; }
+.page h1 span:first-child, .page h2 span:first-child { left: clamp(1rem, 2.5vw, 2.25rem); top: 12vh; }
+.page h1 span:last-child, .page h2 span:last-child { right: clamp(1rem, 2.5vw, 2.25rem); bottom: 20vh; }
+.note { position: absolute; left: clamp(1rem, 2.5vw, 2.25rem); bottom: clamp(1.5rem, 5vh, 3rem); max-width: 19rem; font-size: 1.125rem; line-height: 1.4; }
+.go { position: absolute; right: clamp(1rem, 2.5vw, 2.25rem); bottom: clamp(1.5rem, 5vh, 3rem); padding: .85rem 1.6rem 1rem; font-size: 1.25rem; font-weight: 600; border: 2px solid; pointer-events: auto; }
+/* the canvas draws this text, the real one stays for clicks, focus and screen readers */
+.lensed .page [data-fall] { color: transparent; border-color: transparent; }
+.lensed .page [data-fall]::selection { background: transparent; }
+.lensed .go:focus-visible { outline-color: var(--ink); }
+.lensed .other .go:focus-visible { outline-color: #111; }
+
+.line { position: fixed; inset: auto 0 14vh; z-index: 6; text-align: center; padding: 0 1.5rem; opacity: 0; pointer-events: none;
+  font: 500 clamp(1.9rem, 4.6vw, 4rem)/1 var(--head); text-wrap: balance; text-shadow: 0 0 24px #000, 0 0 8px #000; }
+
+.clocks { position: fixed; z-index: 6; left: 50%; bottom: clamp(1.2rem, 4vh, 2.4rem); translate: -50% 0; display: flex; gap: 2.5rem; opacity: 0; pointer-events: none; font-variant-numeric: tabular-nums; }
+.clocks dt { font-size: .875rem; opacity: .7; }
+.clocks dd { font-size: 1.2rem; font-weight: 600; white-space: nowrap; }
+.clocks div { min-width: 9.5rem; }
+body.inverted { color: #131316; }
+
+@media (max-aspect-ratio: 1/1) {
+  .page h1, .page h2 { font-size: min(37vw, 24vh); }
+  .page h1 span:first-child, .page h2 span:first-child { top: 11vh; }
+  .page h1 span:last-child, .page h2 span:last-child { bottom: 19vh; }
+  .note { max-width: 11.5rem; font-size: 1rem; }
+  .go { font-size: 1.05rem; padding: .75rem 1.1rem .85rem; }
+  .line { bottom: 18vh; }
+  .clocks { gap: 1.25rem; }
+}
+.no-gl .page.other, .no-gl .line { display: none; }

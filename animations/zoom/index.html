@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Бесконечный зум</title>
+<meta name="description" content="Полёт без склеек: галактика, планета, город, окно, глаз, клетка, ДНК, атом и снова галактика.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght,CRSV,SHRP@300..700,0,0&display=swap">
+<link rel="stylesheet" href="../shared/base.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas class="stage" id="gl" aria-hidden="true"></canvas>
+<nav class="bar"><a href="../index.html">Все анимации</a><button id="sound" type="button" aria-pressed="false">Включить звук</button></nav>
+
+<main>
+  <header class="intro" id="intro">
+    <h1>Бесконечный зум</h1>
+    <p>Крутите колесо или тяните экран, чтобы лететь быстрее. Назад тоже можно.</p>
+  </header>
+  <div class="hud">
+    <p class="scale"><span id="mant">10</span><sup id="exp">21</sup> <span>м</span></p>
+    <p class="name" id="name">Галактика</p>
+    <p class="lap" id="lap"></p>
+  </div>
+  <nav class="worlds" id="worlds" aria-label="Миры"></nav>
+  <button class="pause" id="pause" type="button" aria-pressed="false">Остановить</button>
+</main>
+<p class="loading" id="loading">Собираю вселенную</p>
+<div class="fallback"><p>Браузер не смог включить WebGL2, без него полёта не будет.<br>Попробуйте свежий Chrome, Edge или Firefox. <a href="../index.html">Назад</a></p></div>
+<script src="../shared/gl.js"></script>
+<script src="../shared/audio.js"></script>
+<script src="scene.js"></script>
+<script src="page.js"></script>
+</body>
+</html>
