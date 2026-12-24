@@ -1,0 +1,4 @@
+# Only for retraining ML-001 (python -m waf.scripts.train_ml). Not needed on the server.
+-r requirements-dev.txt
+numpy>=2.0,<3
+scikit-learn>=1.7,<1.12

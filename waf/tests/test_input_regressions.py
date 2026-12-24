@@ -34,7 +34,7 @@ def last_event(settings):
 def test_xss_block_monitor_off_and_logging(staging, payload, monkeypatch):
     client, wrapper, settings, _ = staging
     for method, path, body in [('GET', '/api/menu', None), ('POST', '/api/orders', {'probe': payload})]:
-        apply(wrapper, mode='block', xss=True)
+        apply(wrapper, mode='block', xss=True, ml_anomaly=True)
         options = {'query_string': {'probe': payload}} if body is None else {'json': body}
         response = client.open(path, method=method, **options)
         assert response.status_code == 403
@@ -45,7 +45,7 @@ def test_xss_block_monitor_off_and_logging(staging, payload, monkeypatch):
         assert client.open(path, method=method, **options).status_code == (200 if body is None else 400)
         assert last_event(settings)['decision'] == 'detected'
         assert 'XSS-001' in last_event(settings)['matched_rules']
-        apply(wrapper, mode='block', xss=False)
+        apply(wrapper, mode='block', xss=False, ml_anomaly=False)  # ML-001 also sees XSS.
         # OFF must skip this detector, not merely discard its verdict afterward.
         with monkeypatch.context() as local:
             local.setitem(__import__('waf.rules', fromlist=['DETECTORS']).DETECTORS, 'xss',

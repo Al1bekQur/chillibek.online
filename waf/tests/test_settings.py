@@ -14,7 +14,7 @@ from werkzeug.security import generate_password_hash
 from waf.app import create_app
 from waf.config import WAFSettings
 from waf.dashboard import SESSION_COOKIE
-from waf.policy import CLOUD_POLICY_KEYS
+from waf.policy import CLOUD_POLICY_KEYS, ML_POLICY_KEYS
 from waf.policy import Policy, PolicyStore
 
 
@@ -192,7 +192,7 @@ async def test_monitor_detects_without_blocking(control):
     assert response.status_code == 200
     assert captured
     event = json.loads(settings.log_path.read_text().splitlines()[-1])
-    assert set(event['matched_rules']) == {'SQLI-001', 'XSS-001', 'TRAV-001'}
+    assert set(event['matched_rules']) == {'SQLI-001', 'XSS-001', 'TRAV-001', 'ML-001'}
     assert event['decision'] == 'detected'
 
 
@@ -248,7 +248,7 @@ async def test_event_logging_off_preserves_audit_auth_and_dashboard(control):
     client, app, settings, _ = control
     assert (await update(client, event_logging=False, mode='block', **{name: False for name in (
         'sql_injection', 'xss', 'path_traversal', 'rate_limiting', 'suspicious_headers', 'request_size',
-        'command_injection', 'brute_force', 'bot_detection', *CLOUD_POLICY_KEYS,
+        'command_injection', 'brute_force', 'bot_detection', *CLOUD_POLICY_KEYS, *ML_POLICY_KEYS,
     )})).status_code == 200
     assert (await client.get('/api/menu')).status_code == 200
     assert not settings.log_path.exists()

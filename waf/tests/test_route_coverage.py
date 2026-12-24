@@ -78,7 +78,8 @@ def event(settings):
 def test_content_modules_on_off_monitor_every_route(staging, route):
     client, wrapper, settings, _ = staging
     bearer = token(client)
-    set_policy(wrapper, brute_force=False, bot_detection=False, rate_limiting=False)
+    # ML-001 overlaps with every signature; it is covered in test_ml_anomaly.py.
+    set_policy(wrapper, brute_force=False, bot_detection=False, rate_limiting=False, ml_anomaly=False)
     for category, payload, rule in PAYLOADS:
         query = {'probe': payload}
         assert send(client, route, bearer, query=query).status_code == 403

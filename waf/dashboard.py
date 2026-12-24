@@ -34,6 +34,8 @@ EXTRA_RULES = [
      'description': 'Repeated missing-endpoint probing, independent of User-Agent.'},
     {'rule_id': 'LEAK-001', 'category': 'credential_leak', 'score': 5,
      'description': 'Response inspection: cloud access keys, private keys and service-account files never leave the backend.'},
+    {'rule_id': 'ML-001', 'category': 'ml_anomaly', 'score': 5,
+     'description': 'Learned anomaly detector for unknown attack syntax. Blocks only when ML Blocking is on.'},
 ]
 
 

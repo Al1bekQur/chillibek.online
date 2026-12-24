@@ -5,7 +5,7 @@ import sqlite3
 import pytest
 
 from waf.cloud_rules import credential_leak
-from waf.policy import CLOUD_POLICY_KEYS, Policy, PolicyStore
+from waf.policy import CLOUD_POLICY_KEYS, ML_POLICY_KEYS, Policy, PolicyStore
 from waf.rules import inspect_values
 
 
@@ -161,7 +161,7 @@ def test_credential_leak_ignores_ordinary_and_binary_responses():
 
 def test_stored_policy_from_previous_release_upgrades_with_cloud_controls_on(tmp_path):
     path = tmp_path / 'policy.sqlite3'
-    previous = {key: value for key, value in Policy().model_dump(mode='json').items() if key not in CLOUD_POLICY_KEYS}
+    previous = {key: value for key, value in Policy().model_dump(mode='json').items() if key not in CLOUD_POLICY_KEYS | ML_POLICY_KEYS}
     previous['xss'] = False  # An operator's earlier choice must survive the upgrade.
     with sqlite3.connect(path) as connection:
         connection.execute('CREATE TABLE policy (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL, '

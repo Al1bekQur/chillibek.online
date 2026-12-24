@@ -13,6 +13,8 @@
     ['jndi_injection', 'Log4Shell / JNDI Protection', 'Detect ${jndi:...} lookups, including nested-lookup obfuscation.'],
     ['nosql_injection', 'NoSQL Injection Protection', 'Detect MongoDB-style operators ($ne, $where, $regex) and server-side JavaScript.'],
     ['credential_leak', 'Credential Leak Prevention', 'Inspect responses and block cloud access keys, private keys and service-account files from leaving the backend.'],
+    ['ml_anomaly', 'ML Anomaly Detection', 'Learned model that flags request values unlike ordinary traffic, including attack types without a rule. Records ML-001 events.'],
+    ['ml_blocking', 'ML Blocking', 'Let ML-001 block requests in Block mode. Off: detections are only recorded. Requires ML Anomaly Detection.'],
     ['suspicious_headers', 'Suspicious Header Detection', 'Detect method-override headers. Unsafe HTTP framing is always rejected.'],
     ['rate_limiting', 'Global and Route Rate Limiting', 'Limit request bursts per client IP and route.'],
     ['request_size', 'Request Size Protection', 'Apply the configured body-size limit. A hard resource ceiling always remains active.'],
@@ -60,7 +62,7 @@
     return box;
   }
   modules.forEach(([key, label, description], index) => {
-    const heading = {sql_injection: 'Request content', blind_sql_injection: 'Cloud attack surface', suspicious_headers: 'Protocol and headers', rate_limiting: 'Resource limits', brute_force: 'Behavior and login abuse'}[key];
+    const heading = {sql_injection: 'Request content', blind_sql_injection: 'Cloud attack surface', ml_anomaly: 'Machine learning', suspicious_headers: 'Protocol and headers', rate_limiting: 'Resource limits', brute_force: 'Behavior and login abuse'}[key];
     if (heading) {
       const group = document.createElement('h3'); group.className = 'nav-label'; group.textContent = heading;
       $('rules').appendChild(group);

@@ -16,8 +16,9 @@ from fastapi.exceptions import RequestValidationError
 from .config import WAFSettings
 from .dashboard import dashboard_router, require_dashboard_auth
 from .policy import Policy, PolicyStore
-from .rules import RULES, REQUEST_CATEGORIES, inspect_headers, inspect_values
+from .rules import RULES, REQUEST_CATEGORIES, inspect_headers, inspect_values, normalize_for_detection
 from .cloud_rules import credential_leak
+from .ml_anomaly import anomaly_score, load_model
 from .parsing import request_values
 from .protocol import ProtocolGuard
 from .settings_api import settings_router
@@ -44,6 +45,7 @@ RULE_SCORES = {rule.rule_id: rule.score for rule in RULES}
 
 def create_app(settings: WAFSettings | None = None) -> FastAPI:
     settings = settings or WAFSettings()
+    load_model()  # A missing or damaged model must fail at startup, not silently disable ML-001.
     app = FastAPI(title="Chillibek WAF", version="0.2.0", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
     store = PolicyStore(settings.policy_path or settings.log_path.parent / "policy.sqlite3")
@@ -183,7 +185,8 @@ def create_app(settings: WAFSettings | None = None) -> FastAPI:
             name for name in REQUEST_CATEGORIES if getattr(policy, name)
         }
         try:
-            values = _collect_inspection_values(path, request, body)
+            fields = request_values('/' + path, request.url.query, request.headers.get('content-type', ''), body)
+            values = fields + _transport_values(request)
             detected, score = inspect_values(values, enabled)
             referer = request.headers.get('referer')
             if referer is not None:
@@ -194,6 +197,12 @@ def create_app(settings: WAFSettings | None = None) -> FastAPI:
                 added = [rule for rule in extra if rule not in detected]
                 detected = detected + added
                 score += sum(RULE_SCORES[rule] for rule in added)
+            if policy.mode != 'disabled' and policy.ml_anomaly:
+                request.state.ml_score = round(anomaly_score(_ml_values(route, fields), normalize_for_detection), 3)
+                if request.state.ml_score >= 1:
+                    detected = detected + ['ML-001']
+                    # In observation the event is recorded without adding risk.
+                    score += settings.block_threshold if policy.ml_blocking else 0
         except (ValueError, UnicodeError, RecursionError):
             _write_log(settings, request, 'blocked', ['PARSE-001'], 0, 400, policy)
             return JSONResponse({'detail': 'Malformed request data.'}, status_code=400)
@@ -298,9 +307,16 @@ def safe_path(path):
     return '/[unrecognized]'
 
 
-def _collect_inspection_values(path: str, request: Request, body: bytes) -> list[str]:
-    values = request_values('/' + path, request.url.query, request.headers.get('content-type', ''), body)
-    values.append(request.scope.get('raw_path', b'').decode('utf-8', 'replace'))
+def _ml_values(route: str, fields: list[str]) -> list[str]:
+    # A strong password is random punctuation and must never look anomalous.
+    # Keys directly precede their values; signature rules still inspect both.
+    if route != '/api/staff/login':
+        return fields
+    return [value for index, value in enumerate(fields) if index == 0 or fields[index - 1] != 'password']
+
+
+def _transport_values(request: Request) -> list[str]:
+    values = [request.scope.get('raw_path', b'').decode('utf-8', 'replace')]
     for name, value in request.headers.items():
         if name.lower() in INSPECTED_HEADERS - {"referer"}:
             values.append(value)
@@ -367,6 +383,7 @@ def _write_log(
         "content_length": request.headers.get("content-length"),
         "matched_rules": matched_rules,
         "risk_score": risk_score,
+        "ml_score": getattr(request.state, 'ml_score', None),
         "decision": decision,
         "status_code": status_code,
         "policy_revision": getattr(request.state, 'policy_revision', None),

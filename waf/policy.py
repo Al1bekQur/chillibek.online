@@ -36,6 +36,10 @@ class Policy(BaseModel):
     jndi_injection: StrictBool = True
     nosql_injection: StrictBool = True
     credential_leak: StrictBool = True
+    ml_anomaly: StrictBool = True
+    # The learned detector observes first; an operator enables blocking after
+    # reviewing its events on the deployment's own traffic.
+    ml_blocking: StrictBool = False
     csp: CSPPolicy = CSPPolicy()
     rate_limit_requests: StrictInt = Field(default=120, ge=1, le=10000)
     rate_limit_window_seconds: StrictInt = Field(default=60, ge=1, le=3600)
@@ -62,6 +66,8 @@ CLOUD_POLICY_KEYS = frozenset({
     'blind_sql_injection', 'ssrf', 'cloud_credentials', 'xxe', 'ssti',
     'jndi_injection', 'nosql_injection', 'credential_leak',
 })
+
+ML_POLICY_KEYS = frozenset({'ml_anomaly', 'ml_blocking'})
 
 
 class PolicyUpdate(BaseModel):
@@ -170,8 +176,9 @@ class PolicyStore:
         try:
             legacy = json.loads(raw)
             all_keys = set(Policy.model_fields)
-            # Every earlier schema predates the cloud controls, which are added together.
-            current_keys = all_keys - CLOUD_POLICY_KEYS
+            # Earlier schemas predate the ML controls and possibly the cloud controls;
+            # each group was added together.
+            current_keys = all_keys - CLOUD_POLICY_KEYS - ML_POLICY_KEYS
             pre_csp_keys = current_keys - {'csp'}
             new_fields = {
                 'bot_detection_limit', 'bot_detection_window_seconds',
@@ -202,6 +209,7 @@ class PolicyStore:
             # A schema that already carries the cloud controls but lacks an older
             # field is upgraded the same way; the cloud keys never decide it.
             legacy_keys |= {keys | CLOUD_POLICY_KEYS for keys in legacy_keys}
+            legacy_keys |= {keys | ML_POLICY_KEYS for keys in legacy_keys}
             legacy_keys.discard(frozenset(all_keys))  # Already current: nothing to upgrade.
             if isinstance(legacy, dict) and frozenset(legacy) in legacy_keys:
                 upgraded = Policy.model_validate({**Policy().model_dump(), **legacy})

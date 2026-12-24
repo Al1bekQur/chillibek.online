@@ -509,7 +509,7 @@ def test_every_control_hot_reload_persistence_and_independence(staging, field, c
     assert_independent_behavior(client, field, 40)
     if field == 'mode':
         event = json.loads(settings.log_path.read_text().splitlines()[-1])
-        assert set(event['matched_rules']) == {'SQLI-001', 'XSS-001', 'TRAV-001'}
+        assert set(event['matched_rules']) == {'SQLI-001', 'XSS-001', 'TRAV-001', 'ML-001'}
 
     # A worker that already existed and a recreated service both read the exact
     # policy, revision, timestamp and actor committed by the settings API.
