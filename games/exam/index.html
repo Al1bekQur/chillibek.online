@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Спиши</title>
+<meta name="description" content="Экзамен на неизвестном языке, телефон в кармане и препод с дробовиком.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Neucha&family=PT+Sans+Narrow:wght@400;700&family=PT+Serif:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body data-phase="load">
+<canvas id="gl"></canvas>
+<div class="flash" id="flash"></div>
+<div class="dot" id="dot"></div>
+
+<div class="hud" id="hud">
+  <ol class="marks" id="marks" aria-label="Ответы"></ol>
+  <p class="errors" id="errors"></p>
+</div>
+<p class="say" id="say" role="status"></p>
+
+<div class="touch" id="touch">
+  <div class="opts"><button type="button" data-a="0">1</button><button type="button" data-a="1">2</button><button type="button" data-a="2">3</button></div>
+  <button type="button" class="snap" id="snap"><span id="snapText">Сфоткать</span></button>
+</div>
+
+<section class="sheet" id="menu">
+  <h1>Спиши</h1>
+  <p class="lead">Десять вопросов на языке, которого не существует. Ответы знает только телефон, а телефон нельзя.</p>
+  <ul class="rules">
+    <li><b class="desk">Держи пробел</b><b class="mob">Держи «Сфоткать»</b> 5 секунд: 2 на снимок, 3 на поиск ответа. Отпустишь раньше, и всё сначала.</li>
+    <li><b class="desk">Мышь</b><b class="mob">Палец по экрану</b> крутит головой. Смотреть по сторонам можно, за это не наказывают.</li>
+    <li><b class="desk">1, 2, 3</b><b class="mob">Кнопки 1, 2, 3</b> выбирают ответ. Три ошибки, и экзамен завален.</li>
+    <li>Препод замер? Через 2 секунды он обернётся. Или чихнёт.</li>
+  </ul>
+  <button type="button" class="go" id="start" disabled>Готовлю класс</button>
+</section>
+
+<section class="sheet end" id="end">
+  <p class="stamp" id="stamp">Не сдал</p>
+  <p class="why" id="why"></p>
+  <dl class="stats" id="stats"></dl>
+  <button type="button" class="go" id="again">Пересдать</button>
+</section>
+<section class="pause" id="pause"><button type="button" class="go" id="resume">Вернуться на экзамен</button></section>
+<p class="broken" id="broken">Не получилось запустить 3D. Нужен интернет и свежий Chrome, Edge или Firefox.</p>
+<script type="module" src="game.js"></script>
+</body>
+</html>

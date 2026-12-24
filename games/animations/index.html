@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Анимации</title>
+<meta name="description" content="Чёрная дыра, жидкий металл и бесконечный зум. Всё рисуется прямо в браузере.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@800&family=Unbounded:wght@800&family=Geologica:wght@400..600&display=swap">
+<link rel="stylesheet" href="shared/base.css">
+<link rel="stylesheet" href="hub.css">
+</head>
+<body>
+<canvas class="stage" id="gl" aria-hidden="true"></canvas>
+<h1 class="sr">Анимации</h1>
+<main class="portals" id="portals">
+  <a class="hole" href="blackhole/index.html"><h2>Чёрная <br>дыра</h2><p>Упасть внутрь вместе со страницей</p></a>
+  <a class="metal" href="mercury/index.html"><h2>Ртуть</h2><p>Пролить, собрать, заморозить</p></a>
+  <a class="zoom" href="zoom/index.html"><h2>Бесконечный <br>зум</h2><p>От галактики до атома и снова в галактику</p></a>
+</main>
+<script src="shared/gl.js"></script>
+<script src="blackhole/scene.js"></script>
+<script src="mercury/scene.js"></script>
+<script src="zoom/scene.js"></script>
+<script src="hub.js"></script>
+</body>
+</html>

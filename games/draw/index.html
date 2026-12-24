@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Каляка</title>
+<meta name="description" content="Один рисует, остальные угадывают в чате. Комната по коду, играть можно с телефона и компьютера.">
+<meta name="theme-color" content="#ffc52e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffc52e'/%3E%3Cpath d='M6 21c4-13 8-13 7-4s4 6 6-2 6-3 7 3' fill='none' stroke='%232747d9' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400..700&family=Shantell+Sans:wght@500..800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="home">
+
+<main class="home" id="home">
+  <div class="intro">
+    <h1>Каляка</h1>
+    <p class="lead">Один рисует, остальные угадывают в чате.</p>
+    <form id="enter" autocomplete="off">
+      <div class="who">
+        <button type="button" class="face big" id="myFace" aria-label="Сменить лицо"></button>
+        <label for="name">Как тебя зовут
+          <input id="name" name="name" maxlength="14" placeholder="Имя или кличка" enterkeyhint="done">
+        </label>
+      </div>
+      <button type="button" class="btn main" id="create">Создать комнату</button>
+      <div class="join">
+        <label for="code">Есть код от друга?</label>
+        <input id="code" name="code" maxlength="4" placeholder="K7F2" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
+        <button class="btn" id="join">Войти</button>
+      </div>
+      <p class="oops" id="oops" role="alert"></p>
+    </form>
+  </div>
+  <div class="poster" aria-hidden="true">
+    <svg viewBox="0 0 640 600" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path class="ink fillin" pathLength="1" stroke="#ff8fa6" stroke-width="30" d="M232 236 400 214 214 268 432 244 208 300 440 276 206 332 442 310 212 362 436 342 232 384 416 372"/>
+      <g class="ink legs" stroke="#d6244a" stroke-width="15">
+        <path pathLength="1" d="M222 372C190 420 120 392 108 440s46 58 60 26"/>
+        <path pathLength="1" d="M256 392c-6 66-74 70-66 122s66 34 56 2"/>
+        <path pathLength="1" d="M304 398c16 60-34 86-6 134s70 8 46-18"/>
+        <path pathLength="1" d="M356 396c-2 62 60 64 58 116s-58 42-54 8"/>
+        <path pathLength="1" d="M412 380c24 54 92 26 108 72s-34 64-52 34"/>
+      </g>
+      <path class="ink body" pathLength="1" stroke="#d6244a" stroke-width="15" d="M222 374c-46-66-24-200 104-202 126-2 146 136 88 206"/>
+      <g class="ink hat" stroke="#22183a" stroke-width="15">
+        <path pathLength="1" d="M214 184c66-28 148-30 214-6"/>
+        <path pathLength="1" d="M258 162 246 58c44-14 96-14 140 0l-6 102"/>
+        <path pathLength="1" stroke="#2747d9" stroke-width="22" d="M268 134c34-9 68-9 100-1"/>
+      </g>
+      <g class="ink eyes" stroke="#22183a" stroke-width="12">
+        <circle pathLength="1" cx="284" cy="256" r="31" fill="#fff"/><circle pathLength="1" cx="364" cy="250" r="24" fill="#fff"/>
+        <path pathLength="1" stroke-width="22" d="M292 262v.1M360 256v.1"/>
+        <path pathLength="1" d="M326 318c-14-20-44-18-58 4-12 6-22 0-24-10M326 318c14-22 46-20 58 0 12 6 22-2 24-12"/>
+      </g>
+    </svg>
+    <ul class="shouts"><li>медуза?</li><li>мой дедушка</li><li>люстра!</li><li class="hit">осьминог</li></ul>
+  </div>
+</main>
+
+<main class="lobby" id="lobby">
+  <section class="invite">
+    <h2>Код комнаты</h2>
+    <p class="bigcode" data-code></p>
+    <div class="row"><button type="button" class="btn main" id="copy">Скопировать ссылку</button><button type="button" class="btn ghost" data-exit>Выйти</button></div>
+    <p class="fine" id="netNote"></p>
+  </section>
+  <section class="crew">
+    <h2>В комнате</h2>
+    <ul class="people" id="people"></ul>
+    <fieldset id="setup">
+      <div class="opt" id="packs" role="group" aria-label="Какие слова"><span>Слова</span></div>
+      <div class="opt" id="times" role="group" aria-label="Время на раунд"><span>Время</span></div>
+    </fieldset>
+    <button type="button" class="btn main" id="start">Начать игру</button>
+    <p class="wait" id="lobbyWait"></p>
+  </section>
+</main>
+
+<main class="play" id="play">
+  <header class="bar">
+    <button type="button" class="icon" data-exit aria-label="Выйти из комнаты"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="task">
+      <p class="hintline" id="hintline"></p>
+      <p class="word" id="word"></p>
+    </div>
+    <button type="button" class="btn small" id="swap" aria-label="Другое слово" title="Другое слово"><span>Другое слово</span><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.5 4L20 15M20 20v-5h-5"/></svg></button>
+    <p class="clock" id="clock" aria-label="Осталось секунд"></p>
+    <button type="button" class="icon" id="mute" aria-label="Звук"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path class="waves" d="M16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="cross" d="M17 9.5l5 5m0-5l-5 5"/></svg></button>
+  </header>
+  <div class="stage"><div class="sheet"><div class="fuse"><i id="fuse"></i></div><canvas id="board" aria-label="Рисунок"></canvas><p class="blank" id="blank"></p></div></div>
+  <div class="dock">
+    <div class="tools" id="tools">
+      <div class="pens" id="pens" role="group" aria-label="Цвет"></div>
+      <div class="kit">
+        <div class="sizes" id="sizes" role="group" aria-label="Толщина"></div>
+        <button type="button" class="icon" data-tool="fill" aria-label="Заливка" title="Заливка"><svg viewBox="0 0 24 24"><path d="M5 12l7-7 7 7-6 6a2 2 0 0 1-3 0zM5.5 12h13M9 2l3 3"/><path d="M21 16c1 1.5 1.5 2.300 1.5 3a1.5 1.5 0 0 1-3 0c0-.7.5-1.5 1.5-3z"/></svg></button>
+        <button type="button" class="icon" data-tool="rub" aria-label="Ластик" title="Ластик"><svg viewBox="0 0 24 24"><path d="M9 19l-5-5a1.5 1.5 0 0 1 0-2l8-8a1.5 1.5 0 0 1 2 0l6 6a1.5 1.5 0 0 1 0 2l-7 7zM8 8l8 8M7 19h13"/></svg></button>
+        <button type="button" class="icon" id="undo" aria-label="Отменить" title="Отменить (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10H9"/></svg></button>
+        <button type="button" class="icon" id="wipe" aria-label="Чистый лист" title="Чистый лист"><svg viewBox="0 0 24 24"><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/></svg></button>
+      </div>
+    </div>
+    <section class="result" id="result" aria-live="polite">
+      <div><h2 id="verdict"></h2><p id="credit"></p></div>
+      <div class="row">
+        <button type="button" class="btn main" id="again">Ещё раунд</button>
+        <button type="button" class="btn dark" id="shut">Закрыть комнату</button>
+        <button type="button" class="btn ghost" id="replay">Повтор рисунка</button>
+        <button type="button" class="btn ghost" id="save">Сохранить</button>
+      </div>
+      <p class="wait" id="endWait"></p>
+    </section>
+  </div>
+  <aside class="chat">
+    <ul class="score" id="score"></ul>
+    <ol class="log" id="log" aria-live="polite"></ol>
+    <form class="say" id="say" autocomplete="off">
+      <input id="guess" maxlength="80" aria-label="Сообщение" enterkeyhint="send">
+      <button class="btn main" aria-label="Отправить"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </form>
+  </aside>
+</main>
+
+<p class="toast" id="toast" role="status"></p>
+<dialog id="ask"><p>Закрыть комнату? Все игроки вернутся на главный экран.</p><form method="dialog" class="row"><button class="btn dark" value="yes">Закрыть комнату</button><button class="btn ghost" value="no" autofocus>Остаться</button></form></dialog>
+
+<script src="words.js"></script><script src="net.js"></script><script src="board.js"></script><script src="room.js"></script><script src="game.js"></script>
+</body>
+</html>
