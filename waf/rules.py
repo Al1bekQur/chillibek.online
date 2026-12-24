@@ -70,7 +70,10 @@ def _sql(value):
         words = ' '.join(re.findall(r'[a-z_]+|\d+|[^\w\s]', text))
         if re.search(r'\bunion\s+(?:all\s+|distinct\s+)?select\b|\bselect\s+(?:\*|\w+(?:\s*,\s*\w+)*)\s+from\s+\w+', words):
             return True
-        if re.search(r'\b(?:or|and)\s+[\s\x27\x22]*(?:\d+|[a-z_]+)[\s\x27\x22]*(?:=|<>|!=|\blike\b)\s*[\s\x27\x22]*(?:\d+|[a-z_]+)', text):
+        if re.search(r'\b(?:or|and)\s+[\s\x27\x22]*(?:\d+|[a-z_]+)[\s\x27\x22]*(?:=|<>|!=)\s*[\s\x27\x22]*(?:\d+|[a-z_]+)', text):
+            return True
+        # LIKE is also an English word ('or something like that'): need an SQL operand.
+        if re.search(r'\b(?:or|and)\s+[\s\x27\x22(]*(?:\d+|[a-z_]+)[\s\x27\x22)]*\blike\b\s*(?:[\x27\x22%(]|\d|[a-z_]+\s*\()', text):
             return True
         # MySQL treats || as OR and && as AND, so '||'1'='1 needs no keyword.
         # Require a quote before the operator and a comparison after it.
@@ -110,6 +113,10 @@ def _unsafe_scheme(value):
 
 
 def _xss(value):
+    # Newer Python patch releases parse malformed marked declarations silently;
+    # older ones raised. Decide here so the verdict does not depend on the build.
+    if re.search(r'<!\[(?!cdata\[)', value):
+        return True
     parser = _HTMLInspection()
     try:
         parser.feed(value)
@@ -139,7 +146,16 @@ def _escapes_root(path):
 
 def _traversal(value):
     path = value.replace('\\', '/')
-    if any(_escapes_root(token) for token in re.split(r'[\s=?&;,:\x22\x27()<>|]+', path) if '..' in token):
+    # A lone '..' inside a sentence is punctuation; it is a path only by itself.
+    if path.strip() == '..' or any(_escapes_root(token) for token in re.split(r'[\s=?&;,:\x22\x27()<>|]+', path)
+                                   if '..' in token and '/' in token):
+        return True
+    # Server file locations never appear in restaurant input. '/' must start a
+    # value or follow a separator, so ordinary web addresses are not affected.
+    if re.search(r'(?:^|[\s=\x22\x27(,;|]|file:/{0,2})/+(?:private/)?(?:etc|proc|root|var/(?:log|www|spool|run|lib|adm|mail|apache2?)'
+                 r'|usr/(?:local|lib|s?bin|share)|opt/(?:lampp|xampp|apache2?))/+[\w.@-]', path):
+        return True
+    if re.search(r'(?:0x2e){2}(?:0x2f|0x5c|/)', path):
         return True
     return bool(re.search(r'(?:^|[/\s=])(?:etc/(?:passwd|shadow)|proc/self|windows/(?:win.ini|system32))\b|\b[a-z]:/', path)
                 or re.search(r'(?:^|/)(?:\.env(?:\.[\w-]+)?|\.git|id_rsa|wp-config\.php)(?:$|[/\s?])', path))

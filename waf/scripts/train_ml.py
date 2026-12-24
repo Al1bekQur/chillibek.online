@@ -1,18 +1,20 @@
-"""Train and honestly evaluate ML-001 (waf/ml_anomaly.py).
+"""Train and evaluate ML-001 (waf/ml_anomaly.py).
 
-Needs scikit-learn (requirements-ml.txt) and public data, neither of which is
-required on the server or stored in this repository:
+Needs scikit-learn (requirements-ml.txt) and public data; neither is required on
+the server or stored here. Clone each repository into DATA (--depth 1):
 
-    git clone --depth 1 https://github.com/Morzeux/HttpParamsDataset   DATA/HttpParamsDataset
-    git clone --depth 1 https://github.com/swisskyrepo/PayloadsAllTheThings DATA/PATT
-    git clone --depth 1 https://github.com/UniversalDependencies/<X>   DATA/<X>
-      for <X> in UD_Russian-Taiga UD_Russian-GSD UD_Kazakh-KTB UD_English-EWT
-                 UD_Russian-SynTagRus UD_English-GUM
+    github.com/Morzeux/HttpParamsDataset, github.com/danielmiessler/SecLists,
+    github.com/swisskyrepo/PayloadsAllTheThings (as DATA/PATT), github.com/fuzzdb-project/fuzzdb,
+    github.com/UniversalDependencies/<X> for every name in TRAIN_TEXT and EXAM_TEXT.
 
-    python -m waf.scripts.train_ml --data DATA
+    python -m waf.scripts.train_ml --data DATA --dev    # design decisions: training sources only
+    python -m waf.scripts.train_ml --data DATA          # final model, then the exam
 
-Split discipline: thresholds are calibrated on held-out ordinary text from the
-TRAINING files. Test files are only read for the final report.
+Split discipline: fuzzdb and EXAM_TEXT are the exam. They are never trained on,
+calibrated on or used to choose settings. Payloads that also occur in fuzzdb are
+removed from training; near-duplicates may remain, because public lists borrow
+from one another. The leave-one-family-out rows are therefore the fairest
+estimate for unknown attacks.
 """
 import argparse
 import csv
@@ -28,34 +30,69 @@ import numpy as np
 from scipy.sparse import csr_matrix
 from sklearn.linear_model import LogisticRegression
 
-from waf.ml_anomaly import BUCKETS, MODEL_PATH, PLAIN, Model, features, shape, windows
+from waf.ml_anomaly import BUCKETS, MODEL_PATH, PLAIN, WINDOW, Model, anomaly_score, features, novelty, shape, windows
 from waf.rules import inspect_values, normalize_for_detection
 
 REPORT = Path('security/reports/ml-results.json')
-FRESH = ('UD_Russian-SynTagRus', 'UD_English-GUM')  # Only ever read for the false-positive report.
-TREEBANKS = ('UD_Russian-Taiga', 'UD_Russian-GSD', 'UD_Kazakh-KTB', 'UD_English-EWT')
-# Attack families absent from the training data. The last column says whether the
-# signature WAF has a dedicated rule for the family.
-UNSEEN = {
-    'ssti': ('Server Side Template Injection/Intruder/ssti.fuzz', True),
-    'xxe': ('XXE Injection/Intruders/XXE_Fuzzing.txt', True),
-    'nosql': ('NoSQL Injection/Intruder/NoSQL.txt', True),
-    'ssi_esi': ('Server Side Include Injection/Files/ssi_esi.txt', False),
-    'ldap': ('LDAP Injection/Intruder/LDAP_FUZZ.txt', False),
-    'crlf': ('CRLF Injection/Files/crlfinjection.txt', False),
+TRAIN_TEXT = ('UD_Russian-Taiga', 'UD_Russian-GSD', 'UD_Kazakh-KTB', 'UD_English-EWT', 'UD_Russian-SynTagRus')
+EXAM_TEXT = ('UD_Russian-PUD', 'UD_English-PUD', 'UD_Kyrgyz-KTMU', 'UD_Tatar-NMCTT', 'UD_English-LinES', 'UD_Russian-Poetry')
+CAP = 3000  # Payloads per family and source.
+S, P = 'SecLists/Fuzzing/', 'PATT/'
+TRAIN_LISTS = {
+    'sqli': [S + 'Databases/SQLi/*.txt', S + 'Databases/SQLi/sqlmap-risk-classified/*/*.txt', S + 'login_bypass.txt', P + 'SQL Injection/Intruder/*'],
+    'xss': [S + 'XSS/robot-friendly/*.txt', S + 'XSS/Polyglots/*.txt', P + 'XSS Injection/Intruders/*'],
+    'path-traversal': [S + 'LFI/*.txt', S + 'LFI/Windows/Windows-LFI*.txt', P + 'Directory Traversal/Intruder/*', P + 'File Inclusion/Intruders/*'],
+    'cmdi': [P + 'Command Injection/Intruder/*'],
+    'ldap': [S + 'LDAP.Fuzzing.txt', P + 'LDAP Injection/Intruder/LDAP_FUZZ*.txt'],
+    'nosql': [S + 'Databases/SQLi/NoSQL.txt', P + 'NoSQL Injection/Intruder/*'],
+    'ssi': [S + 'SSI-Injection-Jhaddix.txt', P + 'Server Side Include Injection/Files/*.txt'],
+    'xxe': [S + 'XXE-Fuzzing.txt', S + 'XML-FUZZ.txt', P + 'XXE Injection/Intruders/*'],
+    'ssti': [S + 'template-engines-*.txt', P + 'Server Side Template Injection/Intruder/*'],
+    'crlf': [P + 'CRLF Injection/Files/*.txt'],
+    'format-string': [S + 'FormatString-Jhaddix.txt'],
+}
+F = 'fuzzdb/attack/'
+EXAM_LISTS = {
+    'sqli': [F + 'sql-injection/**/*.txt'],
+    'xss': [F + 'xss/xss-*.txt', F + 'xss/XSSPolyglot.txt', F + 'html_js_fuzz/HTML5sec_Injections.txt'],
+    'path-traversal': [F + 'path-traversal/*.txt', F + 'lfi/JHADDIX_LFI.txt'],
+    'cmdi': [F + 'os-cmd-execution/command-*.txt', F + 'os-cmd-execution/OSCommandInject*.txt'],
+    'ldap': [F + 'ldap/ldap-injection.txt'], 'nosql': [F + 'no-sql-injection/*.txt'],
+    'ssi': [F + 'server-side-include/*.txt'], 'xxe': [F + 'xml/xml-attacks.txt'],
+    'crlf': [F + 'http-protocol/crlf-injection.txt'], 'format-string': [F + 'format-strings/format-strings.txt'],
+    'xpath': [F + 'xpath/xpath-injection.txt'],  # Has no training list and no signature rule.
 }
 
 
-def params(root, name):
+def lists(root, patterns):
+    result = {}
+    for pattern in patterns:
+        for path in sorted(root.glob(pattern)):
+            if path.is_file() and 'README' not in path.name:
+                for line in path.read_text(encoding='utf-8', errors='replace').splitlines():
+                    line = line.strip()
+                    if line and not line.startswith('# ') and len(line) < 2000:
+                        result.setdefault(normalized(line), line)
+    return result
+
+
+def normalized(value):
+    try:
+        return normalize_for_detection(value)
+    except ValueError:
+        return value.casefold()
+
+
+def http_params(root, name):
     with (root / 'HttpParamsDataset' / f'payload_{name}.csv').open(encoding='utf-8', newline='') as handle:
         return [(row['payload'], row['attack_type']) for row in csv.DictReader(handle)]
 
 
-def sentences(root, test, banks=TREEBANKS):
+def sentences(root, banks, test=None):
     texts = []
     for bank in banks:
         for path in sorted((root / bank).glob('*.conllu')):
-            if ('-test' in path.name) == test:
+            if test is None or ('-test' in path.name) == test:
                 with path.open(encoding='utf-8') as handle:
                     texts += [line[9:].strip() for line in handle if line.startswith('# text = ')]
     return list(dict.fromkeys(texts))
@@ -86,7 +123,6 @@ def site_values(rng, words, count):
     ]
     return [rng.choice(make)() for _ in range(count)]
 
-
 def matrix(texts):
     rows, columns, data, owner = [], [], [], []
     for index, text in enumerate(texts):
@@ -96,122 +132,190 @@ def matrix(texts):
             columns += grams
             data += [1 / math.sqrt(len(grams))] * len(grams)
             owner.append(index)
-    return csr_matrix((data, (rows, columns)), shape=(len(owner), BUCKETS)), np.array(owner)
+    return csr_matrix((np.array(data, dtype=np.float32), (rows, columns)), shape=(len(owner), BUCKETS)), np.array(owner)
 
 
-def fit(attacks, ordinary, calibration, false_positive_rate):
-    counts, totals = Counter(), Counter()
-    for text in ordinary:
-        source = '\x02\x02' + shape(text) + '\x03'
-        for index in range(2, len(source)):
-            char, one, two = source[index], source[index - 1], source[index - 2:index]
-            counts.update((char, one + char, two + char))
-            totals.update(('', one, two))
-    x, owner = matrix([text for text, _ in attacks] + ordinary)
-    size = Counter(kind for _, kind in attacks)
-    # Families contribute equally despite sqlmap dominating the raw data.
-    weight = np.array([len(ordinary) / len(size) / size[kind] for _, kind in attacks] + [1.0] * len(ordinary))
-    label = np.array([1] * len(attacks) + [0] * len(ordinary))
-    learner = LogisticRegression(C=30, max_iter=400, solver='liblinear').fit(x, label[owner], sample_weight=weight[owner])
-    raw = learner.coef_[0]
-    scale = float(np.abs(raw).max() / 32767)
-    data = {'weights': b64encode(array('h', np.round(raw / scale).astype(int).tolist()).tobytes()).decode(),
-            'scale': scale, 'bias': float(learner.intercept_[0]), 'alphabet': len({k for k in counts if len(k) == 1}) + 100,
-            'counts': dict(sorted((k, v) for k, v in counts.items() if len(k) < 3 or v > 1)), 'totals': dict(sorted(totals.items())),
-            'classifier_threshold': 0.0, 'novelty_threshold': 1.0}
-    model = Model(data)
-    from waf.ml_anomaly import novelty
-    quantile = 1 - false_positive_rate / 2  # Both models share the budget.
-    # Plain text is skipped at run time, so it counts as never flagged.
-    scores = [(-math.inf, 0) if PLAIN.fullmatch(t) else
-              (model.classifier_score(t), novelty(t, model.counts, model.totals, model.alphabet)) for t in calibration]
-    data['classifier_threshold'] = float(np.quantile([s[0] for s in scores], quantile, method='higher'))
-    data['novelty_threshold'] = float(np.quantile([s[1] for s in scores], quantile, method='higher'))
-    return data
+class Trainer:
+    """Feature matrices are built once and reused by every leave-one-out fit."""
 
+    def __init__(self, attacks, ordinary, calibration, rate):
+        self.kinds = np.array([kind for _, kind in attacks])
+        self.ordinary, self.calibration, self.rate = ordinary, calibration, rate
+        self.attack_x, self.attack_owner = matrix([text for text, _ in attacks])
+        self.ordinary_x, _ = matrix(ordinary)
+        self.calibration_x, self.calibration_owner = matrix(calibration)
+        self.plain = np.array([bool(PLAIN.fullmatch(text)) for text in calibration])
+        self.counts, self.totals = Counter(), Counter()
+        for text in ordinary:
+            source = '\x02\x02' + shape(text) + '\x03'
+            for index in range(2, len(source)):
+                char, one, two = source[index], source[index - 1], source[index - 2:index]
+                self.counts.update((char, one + char, two + char))
+                self.totals.update(('', one, two))
+        self.alphabet = len({key for key in self.counts if len(key) == 1}) + 100
+        novel = np.array([0 if plain else novelty(text, self.counts, self.totals, self.alphabet)
+                          for text, plain in zip(calibration, self.plain)])
+        # Both voters share the false-positive budget.
+        self.novelty_threshold = float(np.quantile(novel, 1 - rate / 2, method='higher'))
 
-def votes(model, texts):
-    from waf.ml_anomaly import novelty
-    return {
-        'ml': [model.score(t) >= 1 for t in texts],
-        'novelty_only': [novelty(t, model.counts, model.totals, model.alphabet) >= model.novelty_threshold
-                         and not PLAIN.fullmatch(t) for t in texts],
-    }
+    def fit(self, without=None, c=100, power=0.5):
+        from scipy.sparse import vstack
+        use = np.flatnonzero(self.kinds[self.attack_owner] != without)
+        owner, best = self.attack_owner[use], None
+        for _ in range(2):
+            kinds = self.kinds[owner]
+            size = Counter(kinds)
+            total = self.ordinary_x.shape[0]
+            # power=1: every family counts equally; 0.5: in proportion to the root of its size.
+            share = {kind: count ** (1 - power) for kind, count in size.items()}
+            weight = np.concatenate([np.array([total * share[kind] / sum(share.values()) / size[kind] for kind in kinds]), np.ones(total)])
+            label = np.concatenate([np.ones(len(use)), np.zeros(total)])
+            learner = LogisticRegression(C=c, max_iter=400, solver='liblinear')
+            learner.fit(vstack([self.attack_x[use], self.ordinary_x]), label, sample_weight=weight)
+            # A long attack also contains harmless windows. Keep its strongest
+            # window and the clearly malicious ones, then fit once more.
+            margin = learner.decision_function(self.attack_x[use])
+            best = np.full(len(self.kinds), -np.inf)
+            np.maximum.at(best, owner, margin)
+            keep = (margin >= 0) | (margin == best[owner])
+            if keep.all():
+                break
+            use, owner = use[keep], owner[keep]
+        margin = np.full(len(self.calibration), -np.inf)
+        np.maximum.at(margin, self.calibration_owner, learner.decision_function(self.calibration_x))
+        margin[self.plain] = -np.inf
+        raw = learner.coef_[0]
+        scale = float(np.abs(raw).max() / 32767)
+        return {'weights': b64encode(array('h', np.round(raw / scale).astype(int).tolist()).tobytes()).decode(),
+                'scale': scale, 'bias': float(learner.intercept_[0]), 'alphabet': self.alphabet,
+                'counts': dict(sorted((k, v) for k, v in self.counts.items() if len(k) < 3 or v > 1)),
+                'totals': dict(sorted(self.totals.items())),
+                'classifier_threshold': float(np.quantile(margin, 1 - self.rate / 2, method='higher')),
+                'novelty_threshold': self.novelty_threshold}
 
 
 def summary(flags):
     return {'flagged': int(sum(flags)), 'total': len(flags), 'pct': round(100 * sum(flags) / len(flags), 2)}
 
 
-def evaluate(model, raw):
-    texts = [normalize_for_detection(value) for value in raw]
-    result = votes(model, texts)
-    result['rules'] = [bool(inspect_values([value])[0]) for value in raw]
+def ml(model, texts):
+    return [model.score(text) >= 1 for text in texts]
+
+
+def rules(value):
+    try:
+        return bool(inspect_values([value])[0])
+    except ValueError:
+        return True  # The WAF rejects invalid text before detection.
+
+
+def compare(models, payloads):
+    result = {'rules': [rules(raw) for raw in payloads.values()]}
+    for name, model in models.items():
+        result[name] = ml(model, payloads)
     result['rules_or_ml'] = [a or b for a, b in zip(result['rules'], result['ml'])]
     return {name: summary(flags) for name, flags in result.items()}
+
+
+def hide(rng, attack, ordinary):
+    """Place an attack inside ordinary text, as in a comment or description field."""
+    return rng.choice(ordinary)[:rng.randrange(5, 40)] + ' ' + attack + ' ' + rng.choice(ordinary)[:rng.randrange(0, 30)]
+
+
+EVASIONS = {
+    'inside_ordinary_text': lambda v, pad: pad[:300] + ' ' + v + ' ' + pad[:300],
+    'after_60000_ordinary_characters': lambda v, pad: (pad + ' ') * (60000 // len(pad) + 1) + v,
+    'comment_instead_of_space': lambda v, pad: v.replace(' ', '/**/'),
+    'tab_instead_of_space': lambda v, pad: v.replace(' ', '\t'),
+    'alternating_case': lambda v, pad: ''.join(c.upper() if i % 2 else c.lower() for i, c in enumerate(v)),
+}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data', type=Path, required=True)
     parser.add_argument('--fpr', type=float, default=0.0005)
-    parser.add_argument('--dev', action='store_true', help='Use training files only; do not read test files.')
+    parser.add_argument('--dev', action='store_true', help='Hold out part of the training sources; never score the exam.')
+    parser.add_argument('--quick', action='store_true', help='With --dev: compare settings only.')
+    parser.add_argument('--previous', type=Path, help='Older ml_model.json to score on the same exam.')
     args = parser.parse_args()
     rng = random.Random(20261224)
-    train = params(args.data, 'train')
-    attacks = [(normalize_for_detection(value), kind) for value, kind in train if kind != 'norm']
-    prose = sentences(args.data, test=False)
+    exam = {family: lists(args.data, patterns) for family, patterns in EXAM_LISTS.items()}
+    banned = {text for payloads in exam.values() for text in payloads}
+    http = http_params(args.data, 'train')
+    attacks = {}
+    for family, patterns in TRAIN_LISTS.items():
+        found = list(lists(args.data, patterns))
+        if family == 'path-traversal':  # Bare file names are ordinary paths, not attack syntax.
+            found = [t for t in found if '..' in t or '://' in t or '\\' in t or t.startswith(('/etc/', '/proc/', '/var/'))]
+        rng.shuffle(found)
+        known = list({normalized(value): 0 for value, kind in http if kind == family})
+        rng.shuffle(known)
+        attacks[family] = [t for t in dict.fromkeys(known[:CAP] + found[:CAP]) if t not in banned and not PLAIN.fullmatch(t)]
+    held = {}
+    if args.dev:
+        for family, texts in attacks.items():
+            rng.shuffle(texts)
+            cut = max(len(texts) // 5, 1)
+            held[family], attacks[family] = texts[:cut], texts[cut:]
+    prose = sentences(args.data, TRAIN_TEXT, test=False)
     rng.shuffle(prose)
     words = sorted({w for s in prose[:20000] for w in s.split() if w.isalpha()})
-    rng.shuffle(words)
-    unseen_words, words = words[:len(words) // 5], words[len(words) // 5:]
-    ordinary = [value for value, kind in train if kind == 'norm'] + prose[:45000] + site_values(rng, words, 25000)
-    ordinary = list(dict.fromkeys(normalize_for_detection(value) for value in ordinary))
+    ordinary = [value for value, kind in http if kind == 'norm'] + prose[:90000] + site_values(rng, words, 30000)
+    ordinary = list(dict.fromkeys(normalized(value) for value in ordinary))
     rng.shuffle(ordinary)
-    calibration, ordinary = ordinary[:16000], ordinary[16000:]
+    calibration, ordinary = ordinary[:40000], ordinary[40000:]
+    flat = [(text, family) for family, texts in attacks.items() for text in texts]
+    # Short copies inside ordinary text teach the classifier to ignore padding.
+    hidden = [(hide(rng, text, ordinary), family) for text, family in flat if len(text) <= WINDOW]
+    trainer = Trainer(flat + hidden, ordinary, calibration, args.fpr)
+    print('training', {k: len(v) for k, v in attacks.items()}, 'ordinary', len(ordinary), flush=True)
+    model_data = trainer.fit()
+    model = Model(model_data)
     if args.dev:
-        rng.shuffle(attacks)
-        cut = len(attacks) // 5
-        held, attacks = attacks[:cut], attacks[cut:]
-    data = fit(attacks, ordinary, calibration, args.fpr)
-    model = Model(data)
-    families = sorted({kind for _, kind in attacks})
-    if args.dev:
-        for family in families:
-            texts = [t for t, k in held if k == family]
-            left_out = Model(fit([p for p in attacks if p[1] != family], ordinary, calibration, args.fpr))
-            print(family, 'seen', {k: summary(v) for k, v in votes(model, texts).items()},
-                  'left out', {k: summary(v) for k, v in votes(left_out, texts).items()})
-            print('   missed when left out:', [t[:60] for t in texts if left_out.score(t) < 1][:8])
+        for c, power in ((30, 1.0), (30, 0.5), (10, 0.5), (100, 0.5), (100, 1.0)):
+            option = Model(trainer.fit(c=c, power=power))
+            print('option', c, power, {family: (summary(ml(option, texts))['pct'],
+                  summary(ml(option, [hide(rng, t, ordinary) for t in texts]))['pct']) for family, texts in held.items() if len(texts) > 9}, flush=True)
+        if args.quick:
+            return
+        for family, texts in held.items():
+            without = Model(trainer.fit(without=family))
+            left = ml(without, texts)
+            print(f'{family:15} seen {summary(ml(model, texts))["pct"]:6} | hidden {summary(ml(model, [hide(rng, t, ordinary) for t in texts]))["pct"]:6}'
+                  f' | left out {summary(left)["pct"]:6} of {len(texts)}', [t[:45] for t, ok in zip(texts, left) if not ok][:4], flush=True)
         return
 
-    test = params(args.data, 'test')
+    models = {'ml': model}
+    if args.previous:
+        models['previous_ml'] = Model(json.loads(args.previous.read_text(encoding='utf-8')))
     report = {
-        'scope': 'Offline evaluation on public test data; not measured on production traffic.',
-        'training': {'attacks': dict(Counter(k for _, k in attacks)), 'ordinary': len(ordinary),
+        'scope': 'Offline evaluation on public data that was not used for training or calibration; not production traffic.',
+        'training': {'attacks': {k: len(v) for k, v in attacks.items()}, 'ordinary': len(ordinary),
                      'calibration': len(calibration), 'target_false_positive_rate': args.fpr},
-        'known_families': {f: evaluate(model, [v for v, k in test if k == f]) for f in families},
-        'ordinary': {
-            'http_params_test': evaluate(model, [v for v, k in test if k == 'norm']),
-            'real_sentences_test': evaluate(model, sentences(args.data, test=True)),
-            'fresh_sentences_test': evaluate(model, sentences(args.data, test=True, banks=FRESH)),
-            'site_like': evaluate(model, site_values(rng, unseen_words, 6000)),
-        },
-        'zero_day_family_left_out_of_training': {}, 'zero_day_never_in_training': {},
+        'exam_attacks': {}, 'family_left_out_of_training': {}, 'exam_ordinary': {}, 'evasion': {},
+        'http_params_test': {}, 'ordinary_http_params_test': {},
     }
-    for family in families:
-        left_out = Model(fit([p for p in attacks if p[1] != family], ordinary, calibration, args.fpr))
-        texts = [normalize_for_detection(v) for v, k in test if k == family]
-        report['zero_day_family_left_out_of_training'][family] = {k: summary(v) for k, v in votes(left_out, texts).items()}
-    for family, (path, has_rule) in UNSEEN.items():
-        lines = (args.data / 'PATT' / path).read_text(encoding='utf-8', errors='replace').splitlines()
-        lines = list(dict.fromkeys(line.strip() for line in lines if line.strip()))
-        report['zero_day_never_in_training'][family] = {'waf_has_rule': has_rule, **evaluate(model, lines)}
-    data['trained_on'] = report['training']
-    MODEL_PATH.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
-    REPORT.parent.mkdir(parents=True, exist_ok=True)
+    for family, payloads in exam.items():
+        report['exam_attacks'][family] = compare(models, payloads)
+        without = Model(trainer.fit(without=family)) if family in attacks else model
+        report['family_left_out_of_training'][family] = summary(ml(without, payloads))
+    for bank in EXAM_TEXT:
+        report['exam_ordinary'][bank] = compare(models, {normalized(t): t for t in sentences(args.data, [bank])})
+    test = http_params(args.data, 'test')
+    for family in ('sqli', 'xss', 'cmdi', 'path-traversal'):
+        report['http_params_test'][family] = compare(models, {normalized(v): v for v, k in test if k == family})
+    report['ordinary_http_params_test'] = compare(models, {normalized(v): v for v, k in test if k == 'norm'})
+    MODEL_PATH.write_text(json.dumps({**model_data, 'trained_on': report['training']}, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
+    from waf.ml_anomaly import load_model
+    load_model.cache_clear()
+    pad = 'Плов с говядиной и рисом, свежий салат, хлеб и чай. ' * 6
+    sample = [raw for payloads in exam.values() for text, raw in payloads.items() if len(raw) <= 200 and model.score(text) >= 1]
+    sample = rng.sample(sample, 300)
+    for name, change in EVASIONS.items():
+        report['evasion'][name] = summary([anomaly_score([change(v, pad)], normalized) >= 1 for v in sample])
     REPORT.write_text(json.dumps(report, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
-    print(json.dumps(report, indent=1, ensure_ascii=False))
+    print(json.dumps(report, ensure_ascii=False))
 
 
 if __name__ == '__main__':

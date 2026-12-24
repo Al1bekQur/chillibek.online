@@ -8,7 +8,7 @@ import pytest
 
 from waf.app import create_app
 from waf.config import WAFSettings
-from waf.ml_anomaly import anomaly_score
+from waf.ml_anomaly import anomaly, anomaly_score
 from waf.policy import ML_POLICY_KEYS, Policy, PolicyStore
 from waf.rules import inspect_values, normalize_for_detection
 
@@ -32,6 +32,28 @@ def test_unknown_syntax_is_anomalous_without_a_rule(value):
 @pytest.mark.parametrize('value', ORDINARY)
 def test_ordinary_values_are_not_anomalous(value):
     assert score(value) < 1
+
+
+ORDINARY_LONG = 'Плов с говядиной и рисом, свежий салат, хлеб и чай. '
+
+
+@pytest.mark.parametrize('values', [
+    [ORDINARY_LONG * 1200 + UNKNOWN[1] + ORDINARY_LONG * 1200],
+    [f'суп {index}' for index in range(700)] + [UNKNOWN[1]],
+    [f'суп ({index}) & хлеб' for index in range(700)] + [UNKNOWN[1]],
+])
+def test_attack_cannot_hide_behind_ordinary_padding(values):
+    assert anomaly_score(values, normalize_for_detection) >= 1
+
+
+def test_long_ordinary_text_is_not_anomalous():
+    assert anomaly_score([ORDINARY_LONG * 1200], normalize_for_detection) < 1
+
+
+def test_more_dense_input_than_can_be_scored_is_reported():
+    smileys = [f'привет :) :) :) {index}' for index in range(3000)]
+    score_value, reason = anomaly(smileys, normalize_for_detection)
+    assert score_value >= 1 and reason in ('overflow', 'novelty', 'classifier')
 
 
 def test_large_input_has_bounded_cost():
@@ -66,6 +88,7 @@ async def test_observes_by_default_then_blocks_when_enabled(waf):
     policy(ml_blocking=True)
     assert (await client.get('/api/menu', params=query)).status_code == 403
     assert last()['decision'] == 'blocked' and last()['ml_score'] >= 1
+    assert last()['ml_reason'] in ('novelty', 'classifier')
     assert UNKNOWN[1] not in json.dumps(last())
     assert (await client.get('/api/menu')).status_code == 200
     policy(ml_blocking=True, mode='monitor')

@@ -24,9 +24,11 @@ from zlib import crc32
 MODEL_PATH = Path(__file__).with_name('ml_model.json')
 BUCKETS = 1 << 15
 WINDOW, STRIDE = 64, 32
-# Work ceiling per request. Longer input is sampled from the start and the end;
-# signature rules still inspect all of it.
+# Work ceiling per request. Beyond it, the most symbol-dense windows are scored
+# first, so an attack cannot hide behind ordinary padding.
 MAX_CHARS = 8192
+DENSE = 0.2  # A window this rich in symbols must not go unscored.
+SYMBOL = re.compile(r'[^\w\s.,-]')
 SPAN = 10  # tokens in the novelty window
 # Words and numbers joined by single ordinary separators carry no injection
 # syntax, so they are never anomalous here. Signature rules still inspect them.
@@ -106,15 +108,19 @@ class Model:
             best = max(best, self.bias + total / math.sqrt(len(grams)))
         return best
 
-    def score(self, text):
-        """At least 1.0 means anomalous; the larger of both normalized votes."""
+    def explain(self, text):
+        """(score, voter). At least 1.0 means anomalous."""
         if PLAIN.fullmatch(text):
-            return 0.0
+            return 0.0, None
         novel = novelty(text, self.counts, self.totals, self.alphabet) / self.novelty_threshold
         if novel >= 1:
-            return novel
+            return novel, 'novelty'
         # Logistic margin mapped so that the calibrated threshold is exactly 1.0.
-        return max(novel, math.exp(min(self.classifier_score(text) - self.classifier_threshold, 5)))
+        known = math.exp(min(self.classifier_score(text) - self.classifier_threshold, 5))
+        return (known, 'classifier') if known > novel else (novel, 'novelty')
+
+    def score(self, text):
+        return self.explain(text)[0]
 
 
 @lru_cache(maxsize=1)
@@ -122,15 +128,22 @@ def load_model():
     return Model(json.loads(MODEL_PATH.read_text(encoding='utf-8')))
 
 
-def anomaly_score(values, normalize):
-    """Highest score of the request's values, within a fixed work budget."""
-    model, budget, best = load_model(), MAX_CHARS, 0.0
-    for value in dict.fromkeys(values):
-        if budget <= 0:
-            break
-        if len(value) > budget:
-            half = budget // 2
-            value = value[:half] + value[-half:]
-        budget -= max(len(value), 16)
-        best = max(best, model.score(normalize(value)))
+def anomaly(values, normalize):
+    """(score, voter) of the most anomalous value, within a fixed work budget."""
+    model = load_model()
+    texts = [text for text in (normalize(value) for value in dict.fromkeys(values)) if not PLAIN.fullmatch(text)]
+    skipped = 0.0
+    if sum(max(len(text), 16) for text in texts) > MAX_CHARS:
+        ranked = sorted(((len(SYMBOL.findall(window)) / max(len(window), 1), window)
+                         for text in texts for window in windows(text)), reverse=True)
+        limit = MAX_CHARS // STRIDE
+        texts = [window for _, window in ranked[:limit]]
+        skipped = ranked[limit][0] if len(ranked) > limit else 0.0
+    best = max((model.explain(text) for text in texts), default=(0.0, None), key=lambda result: result[0])
+    if best[0] < 1 and skipped >= DENSE:
+        return 1.0, 'overflow'  # More symbol-dense input than any real form sends.
     return best
+
+
+def anomaly_score(values, normalize):
+    return anomaly(values, normalize)[0]

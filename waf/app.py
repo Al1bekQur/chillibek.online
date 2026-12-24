@@ -18,7 +18,7 @@ from .dashboard import dashboard_router, require_dashboard_auth
 from .policy import Policy, PolicyStore
 from .rules import RULES, REQUEST_CATEGORIES, inspect_headers, inspect_values, normalize_for_detection
 from .cloud_rules import credential_leak
-from .ml_anomaly import anomaly_score, load_model
+from .ml_anomaly import anomaly, load_model
 from .parsing import request_values
 from .protocol import ProtocolGuard
 from .settings_api import settings_router
@@ -198,8 +198,9 @@ def create_app(settings: WAFSettings | None = None) -> FastAPI:
                 detected = detected + added
                 score += sum(RULE_SCORES[rule] for rule in added)
             if policy.mode != 'disabled' and policy.ml_anomaly:
-                request.state.ml_score = round(anomaly_score(_ml_values(route, fields), normalize_for_detection), 3)
-                if request.state.ml_score >= 1:
+                ml_score, request.state.ml_reason = anomaly(_ml_values(route, fields), normalize_for_detection)
+                request.state.ml_score = round(ml_score, 3)
+                if ml_score >= 1:
                     detected = detected + ['ML-001']
                     # In observation the event is recorded without adding risk.
                     score += settings.block_threshold if policy.ml_blocking else 0
@@ -384,6 +385,7 @@ def _write_log(
         "matched_rules": matched_rules,
         "risk_score": risk_score,
         "ml_score": getattr(request.state, 'ml_score', None),
+        "ml_reason": getattr(request.state, 'ml_reason', None),
         "decision": decision,
         "status_code": status_code,
         "policy_revision": getattr(request.state, 'policy_revision', None),
