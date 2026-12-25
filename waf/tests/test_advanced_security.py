@@ -239,7 +239,7 @@ async def test_body_timeout_safe_protocol_log_and_lease_cleanup(tmp_path):
     assert messages[0]['status'] == 408
     log = settings.log_path.read_text()
     assert 'HTTP-001' in log and 'synthetic-password' not in log and 'synthetic-secret-path' not in log
-    with store.connect() as connection:
+    with store.traffic() as connection:
         assert connection.execute('SELECT COUNT(*) FROM leases').fetchone()[0] == 0
 
 

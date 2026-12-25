@@ -36,6 +36,8 @@ EXTRA_RULES = [
      'description': 'Response inspection: cloud access keys, private keys and service-account files never leave the backend.'},
     {'rule_id': 'ML-001', 'category': 'ml_anomaly', 'score': 5,
      'description': 'Learned anomaly detector for unknown attack syntax. Blocks only when ML Blocking is on.'},
+    {'rule_id': 'BEHAV-001', 'category': 'behaviour_ml', 'score': 5,
+     'description': 'Learned model of client behaviour (pace, routes, errors). Blocks only when Behaviour ML Blocking is on.'},
 ]
 
 

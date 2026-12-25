@@ -1,0 +1,48 @@
+{
+  "scope": "SIMULATED behaviour only; no real visitors were measured.",
+  "training_rows": 28499,
+  "real_log_used": false,
+  "ordinary": {
+    "decisions": 24958,
+    "flagged_decisions": 27,
+    "clients": 694,
+    "clients_flagged_at_least_once": 11
+  },
+  "unusual": {
+    "menu_flood_70_per_minute": {
+      "clients": 100,
+      "detected": 100,
+      "median_seconds_to_detection": 20
+    },
+    "menu_scraper_every_4_s": {
+      "clients": 100,
+      "detected": 100,
+      "median_seconds_to_detection": 592
+    },
+    "slow_menu_scraper_every_15_s": {
+      "clients": 100,
+      "detected": 0,
+      "median_seconds_to_detection": null
+    },
+    "missing_page_scan_8_per_minute": {
+      "clients": 100,
+      "detected": 100,
+      "median_seconds_to_detection": 53
+    },
+    "login_guessing_3_per_minute": {
+      "clients": 100,
+      "detected": 100,
+      "median_seconds_to_detection": 138
+    },
+    "order_spam_every_6_s": {
+      "clients": 100,
+      "detected": 100,
+      "median_seconds_to_detection": 358
+    },
+    "random_crawler_1_per_second": {
+      "clients": 100,
+      "detected": 100,
+      "median_seconds_to_detection": 8
+    }
+  }
+}

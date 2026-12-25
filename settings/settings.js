@@ -15,6 +15,8 @@
     ['credential_leak', 'Credential Leak Prevention', 'Inspect responses and block cloud access keys, private keys and service-account files from leaving the backend.'],
     ['ml_anomaly', 'ML Anomaly Detection', 'Learned model that flags request values unlike ordinary traffic, including attack types without a rule. Records ML-001 events.'],
     ['ml_blocking', 'ML Blocking', 'Let ML-001 block requests in Block mode. Off: detections are only recorded. Requires ML Anomaly Detection.'],
+    ['behaviour_ml', 'Behaviour ML', 'Learned model of ordinary client pace, routes and errors. Reports bots and application-level DoS below the fixed limits as BEHAV-001.'],
+    ['behaviour_blocking', 'Behaviour ML Blocking', 'Let BEHAV-001 slow a client down with 429 in Block mode. Off: detections are only recorded. Requires Behaviour ML.'],
     ['suspicious_headers', 'Suspicious Header Detection', 'Detect method-override headers. Unsafe HTTP framing is always rejected.'],
     ['rate_limiting', 'Global and Route Rate Limiting', 'Limit request bursts per client IP and route.'],
     ['request_size', 'Request Size Protection', 'Apply the configured body-size limit. A hard resource ceiling always remains active.'],

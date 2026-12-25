@@ -40,6 +40,9 @@ class Policy(BaseModel):
     # The learned detector observes first; an operator enables blocking after
     # reviewing its events on the deployment's own traffic.
     ml_blocking: StrictBool = False
+    # Judges how a client behaves (pace, routes, errors), not what it sends.
+    behaviour_ml: StrictBool = True
+    behaviour_blocking: StrictBool = False
     csp: CSPPolicy = CSPPolicy()
     rate_limit_requests: StrictInt = Field(default=120, ge=1, le=10000)
     rate_limit_window_seconds: StrictInt = Field(default=60, ge=1, le=3600)
@@ -67,7 +70,7 @@ CLOUD_POLICY_KEYS = frozenset({
     'jndi_injection', 'nosql_injection', 'credential_leak',
 })
 
-ML_POLICY_KEYS = frozenset({'ml_anomaly', 'ml_blocking'})
+ML_POLICY_KEYS = frozenset({'ml_anomaly', 'ml_blocking', 'behaviour_ml', 'behaviour_blocking'})
 
 
 class PolicyUpdate(BaseModel):
@@ -96,11 +99,68 @@ def now():
     return datetime.now(timezone.utc).isoformat()
 
 
+TRAFFIC_SCHEMA = """
+    CREATE TABLE IF NOT EXISTS traffic_events (
+        scope TEXT NOT NULL, client TEXT NOT NULL, timestamp REAL NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS traffic_lookup ON traffic_events(scope, client, timestamp);
+    CREATE INDEX IF NOT EXISTS traffic_age ON traffic_events(timestamp);
+    CREATE TABLE IF NOT EXISTS leases (
+        token TEXT PRIMARY KEY, client TEXT NOT NULL, expires REAL NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS behaviour (
+        client TEXT NOT NULL, timestamp REAL NOT NULL, activity TEXT NOT NULL, failed INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS behaviour_lookup ON behaviour(client, timestamp);
+    CREATE INDEX IF NOT EXISTS behaviour_age ON behaviour(timestamp);
+"""
+
+
 class PolicyStore:
     def __init__(self, path: Path):
         self.path = path
         self._schema_lock = threading.Lock()
         self._initialized = False
+        # Counters live apart from the policy: losing the last seconds of traffic
+        # history in a power cut is harmless, so they skip the per-commit disk sync.
+        self.traffic_path = path.with_name(path.stem + '.traffic.sqlite3')
+        self._traffic_ready = False
+
+    @contextmanager
+    def traffic(self):
+        with self._schema_lock:
+            if not self._traffic_ready:
+                self._prepare_traffic()
+                self._traffic_ready = True
+        connection = sqlite3.connect(self.traffic_path, timeout=5)
+        try:
+            connection.execute('PRAGMA synchronous=OFF')
+            connection.execute('BEGIN IMMEDIATE')
+            yield connection
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
+    def _prepare_traffic(self):
+        self.traffic_path.parent.mkdir(parents=True, exist_ok=True)
+        for attempt in range(2):
+            connection = sqlite3.connect(self.traffic_path, timeout=5)
+            try:
+                connection.executescript(TRAFFIC_SCHEMA)
+                if connection.execute('PRAGMA quick_check').fetchone()[0] != 'ok':
+                    raise sqlite3.DatabaseError('Damaged traffic counters.')
+                return
+            except sqlite3.OperationalError:
+                raise  # Locked or unreadable is not damage; stay fail-closed.
+            except sqlite3.DatabaseError:
+                if attempt:
+                    raise
+            finally:
+                connection.close()
+            self.traffic_path.unlink(missing_ok=True)  # Disposable data: start again.
 
     @contextmanager
     def connect(self):
@@ -131,17 +191,6 @@ class PolicyStore:
             CREATE TABLE IF NOT EXISTS configuration_audit (
                 id INTEGER PRIMARY KEY, timestamp TEXT NOT NULL,
                 actor TEXT, action TEXT NOT NULL, details TEXT NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS rate_windows (
-                scope TEXT NOT NULL, client TEXT NOT NULL, bucket INTEGER NOT NULL,
-                count INTEGER NOT NULL, PRIMARY KEY(scope, client)
-            );
-            CREATE TABLE IF NOT EXISTS traffic_events (
-                scope TEXT NOT NULL, client TEXT NOT NULL, timestamp REAL NOT NULL
-            );
-            CREATE INDEX IF NOT EXISTS traffic_lookup ON traffic_events(scope, client, timestamp);
-            CREATE TABLE IF NOT EXISTS leases (
-                token TEXT PRIMARY KEY, client TEXT NOT NULL, expires REAL NOT NULL
             );
             CREATE TABLE IF NOT EXISTS failures (
                 client TEXT PRIMARY KEY, count INTEGER NOT NULL, level INTEGER NOT NULL,
@@ -284,8 +333,7 @@ class PolicyStore:
 
     def over_limit(self, scope, client, limit, window):
         current = time.time()
-        with self.connect() as connection:
-            connection.execute("BEGIN IMMEDIATE")
+        with self.traffic() as connection:
             connection.execute('DELETE FROM traffic_events WHERE timestamp<=?', (current - max(3600, window),))
             count = connection.execute('SELECT COUNT(*) FROM traffic_events WHERE scope=? AND client=? AND timestamp>?',
                 (scope, client, current - window)).fetchone()[0]
@@ -296,8 +344,7 @@ class PolicyStore:
 
     def acquire(self, token, client, total, per_client, ttl):
         current = time.time()
-        with self.connect() as connection:
-            connection.execute('BEGIN IMMEDIATE')
+        with self.traffic() as connection:
             connection.execute('DELETE FROM leases WHERE expires<=?', (current,))
             rows = connection.execute('SELECT client FROM leases WHERE token LIKE ?', (token.split(':', 1)[0] + ':%',)).fetchall()
             if len(rows) >= total or sum(row[0] == client for row in rows) >= per_client:
@@ -306,13 +353,26 @@ class PolicyStore:
             return True
 
     def release(self, token):
-        with self.connect() as connection:
+        with self.traffic() as connection:
             connection.execute('DELETE FROM leases WHERE token=?', (token,))
 
     def probe_blocked(self, client, limit, window=60):
-        with self.connect() as connection:
+        with self.traffic() as connection:
             return connection.execute('SELECT COUNT(*) FROM traffic_events WHERE scope=? AND client=? AND timestamp>?',
                 ('probes', client, time.time() - window)).fetchone()[0] >= limit
+
+    def record_behaviour(self, client, activity, failed, window):
+        current = time.time()
+        with self.traffic() as connection:
+            connection.execute('DELETE FROM behaviour WHERE timestamp<=?', (current - window,))
+            connection.execute('INSERT INTO behaviour VALUES (?, ?, ?, ?)', (client, current, activity, int(failed)))
+
+    def behaviour(self, client, window, limit=1500):
+        """Oldest first: (timestamp, activity, failed)."""
+        with self.traffic() as connection:
+            rows = connection.execute('SELECT timestamp, activity, failed FROM behaviour WHERE client=? AND timestamp>? '
+                                      'ORDER BY timestamp DESC LIMIT ?', (client, time.time() - window, limit)).fetchall()
+        return [tuple(row) for row in reversed(rows)]
 
     @staticmethod
     def identity(value):
@@ -523,8 +583,10 @@ class PolicyStore:
             return None
         current = time.time()
         with self.connect() as connection:
-            connection.execute('BEGIN IMMEDIATE')
-            self._expire_blocks(connection, current)
+            # Runs on every request: take the write lock only when a block expired.
+            if connection.execute('SELECT 1 FROM active_blocks WHERE expires_at<=? LIMIT 1', (current,)).fetchone():
+                connection.execute('BEGIN IMMEDIATE')
+                self._expire_blocks(connection, current)
             row = connection.execute(
                 'SELECT * FROM active_blocks WHERE identity=?', (identity,),
             ).fetchone()

@@ -4,6 +4,7 @@ import re
 import secrets
 import ipaddress
 import sqlite3
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Mapping
@@ -18,6 +19,7 @@ from .dashboard import dashboard_router, require_dashboard_auth
 from .policy import Policy, PolicyStore
 from .rules import RULES, REQUEST_CATEGORIES, inspect_headers, inspect_values, normalize_for_detection
 from .cloud_rules import credential_leak
+from .behaviour import WINDOW as BEHAVIOUR_WINDOW, activity, assess, load_forest
 from .ml_anomaly import anomaly, load_model
 from .parsing import request_values
 from .protocol import ProtocolGuard
@@ -45,6 +47,7 @@ RULE_SCORES = {rule.rule_id: rule.score for rule in RULES}
 
 def create_app(settings: WAFSettings | None = None) -> FastAPI:
     settings = settings or WAFSettings()
+    load_forest()
     load_model()  # A missing or damaged model must fail at startup, not silently disable ML-001.
     app = FastAPI(title="Chillibek WAF", version="0.2.0", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
@@ -221,6 +224,17 @@ def create_app(settings: WAFSettings | None = None) -> FastAPI:
                 if policy.mode == 'block':
                     _write_log(settings, request, 'blocked', matched_rules, risk_score, 429, policy)
                     return JSONResponse({'detail': 'Temporary probe limit.'}, status_code=429)
+        if policy.mode != 'disabled' and policy.behaviour_ml:
+            behaviour_score = assess(store.behaviour(ip, BEHAVIOUR_WINDOW), activity(request.method, route), time.time())
+            request.state.behaviour_score = round(behaviour_score, 3)
+            if behaviour_score >= 1:
+                matched_rules.append('BEHAV-001')
+                if policy.behaviour_blocking:
+                    risk_score += settings.block_threshold
+                    if policy.mode == 'block':
+                        # Refused requests are not recorded, so the client recovers by slowing down.
+                        _write_log(settings, request, 'blocked', matched_rules, risk_score, 429, policy)
+                        return JSONResponse({'detail': 'Unusual request behaviour. Try again later.'}, status_code=429)
         upstream_url = _build_upstream_url(settings, path, request.url.query)
         headers = _forward_headers(request.headers)
         headers["x-forwarded-for"] = ip
@@ -260,6 +274,8 @@ def create_app(settings: WAFSettings | None = None) -> FastAPI:
             if acquired:
                 store.release(lease)
 
+        if policy.mode != 'disabled' and policy.behaviour_ml:
+            store.record_behaviour(ip, activity(request.method, route), upstream_response.status_code >= 400, BEHAVIOUR_WINDOW)
         matched_rules.extend(context.rules)
         if 'AUTH-001' in context.rules:
             risk_score += settings.block_threshold
@@ -386,6 +402,7 @@ def _write_log(
         "risk_score": risk_score,
         "ml_score": getattr(request.state, 'ml_score', None),
         "ml_reason": getattr(request.state, 'ml_reason', None),
+        "behaviour_score": getattr(request.state, 'behaviour_score', None),
         "decision": decision,
         "status_code": status_code,
         "policy_revision": getattr(request.state, 'policy_revision', None),

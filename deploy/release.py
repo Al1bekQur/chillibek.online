@@ -26,7 +26,7 @@ PAGES = {
 }
 REQUIRED = {
     'backend/server.py', 'backend/db.py', 'backend/login_guard.py',
-    'waf/app.py', 'waf/cloud_rules.py', 'waf/ml_anomaly.py', 'waf/ml_model.json', 'waf/wsgi.py', 'waf/policy.py', 'waf/rules.py', 'waf/protocol.py',
+    'waf/app.py', 'waf/cloud_rules.py', 'waf/ml_anomaly.py', 'waf/ml_model.json', 'waf/behaviour.py', 'waf/behaviour_model.json', 'waf/wsgi.py', 'waf/policy.py', 'waf/rules.py', 'waf/protocol.py',
     'waf/enforcement.py', 'waf/parsing.py', 'waf/dashboard.py', 'waf/settings_api.py',
     'waf/csp_policy.py', 'waf/csp_reporting.py', 'waf/frontend.py', 'waf/config.py',
     'waf/templates/settings.html', 'settings/settings.js', 'settings/settings.css',
