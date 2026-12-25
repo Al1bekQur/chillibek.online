@@ -212,25 +212,25 @@
             menuData.forEach(item => {
                 const qty = cart[item.id] || 0;
                 let btnHtml = qty === 0 
-                    ? `<button class="add-btn" onclick="updateCart(${item.id}, 1); event.stopPropagation();">＋</button>`
+                    ? `<button class="add-btn" onclick="updateCart(${Number(item.id)}, 1); event.stopPropagation();">＋</button>`
                     : `<div class="qty-control" onclick="event.stopPropagation();">
-                           <button class="qty-btn" onclick="updateCart(${item.id}, -1)">−</button>
+                           <button class="qty-btn" onclick="updateCart(${Number(item.id)}, -1)">−</button>
                            <span class="qty-val">${qty}</span>
-                           <button class="qty-btn" onclick="updateCart(${item.id}, 1)">＋</button>
+                           <button class="qty-btn" onclick="updateCart(${Number(item.id)}, 1)">＋</button>
                        </div>`;
 
                 const itemHtml = `
                     <div class="menu-item">
-                        <img class="item-img" src="${item.image_url}" loading="lazy" onclick="openDetails(${item.id})">
+                        <img class="item-img" src="${esc(safeImage(item.image_url))}" loading="lazy" onclick="openDetails(${Number(item.id)})">
                         <div class="item-info">
                             <div class="item-header">
-                                <h3 class="item-name" onclick="openDetails(${item.id})">${item.name}</h3>
-                                <span class="item-weight">${item.weight}</span>
+                                <h3 class="item-name" onclick="openDetails(${Number(item.id)})">${esc(item.name)}</h3>
+                                <span class="item-weight">${esc(item.weight)}</span>
                             </div>
-                            <p class="item-desc" onclick="openDetails(${item.id})">${item.description}</p>
+                            <p class="item-desc" onclick="openDetails(${Number(item.id)})">${esc(item.description)}</p>
                             <div class="price-row">
-                                <div class="item-price">${item.price} ₸</div>
-                                <div id="btn-container-${item.id}">${btnHtml}</div>
+                                <div class="item-price">${esc(item.price)} ₸</div>
+                                <div id="btn-container-${Number(item.id)}">${btnHtml}</div>
                             </div>
                         </div>
                     </div>
@@ -260,13 +260,13 @@
                 cartList.innerHTML += `
                     <div class="cart-item">
                         <div>
-                            <div class="cart-item-name">${item.name}</div>
-                            <div class="cart-item-price">${item.price} ₸</div>
+                            <div class="cart-item-name">${esc(item.name)}</div>
+                            <div class="cart-item-price">${esc(item.price)} ₸</div>
                         </div>
                         <div class="qty-control">
-                            <button class="qty-btn" onclick="updateCart(${item.id}, -1)">−</button>
+                            <button class="qty-btn" onclick="updateCart(${Number(item.id)}, -1)">−</button>
                             <span class="qty-val">${qty}</span>
-                            <button class="qty-btn" onclick="updateCart(${item.id}, 1)">＋</button>
+                            <button class="qty-btn" onclick="updateCart(${Number(item.id)}, 1)">＋</button>
                         </div>
                     </div>
                 `;
@@ -345,7 +345,7 @@
 
         function openDetails(id) {
             currentDetailsId = id; const item = menuData.find(m => m.id === id);
-            document.getElementById('detailsImg').src = item.image_url;
+            document.getElementById('detailsImg').src = safeImage(item.image_url);
             document.getElementById('detailsTitle').innerText = item.name;
             document.getElementById('detailsWeight').innerText = item.weight;
             document.getElementById('detailsDesc').innerText = item.description;
@@ -389,6 +389,17 @@
                 if (!isDragging) return; isDragging = false; const deltaY = currentY - startY; content.style.transition = 'transform 0.3s ease-out';
                 if (deltaY > 100 && content.scrollTop <= 0) { closeFunc(); } else { content.style.transform = ''; }
             });
+        }
+
+        // Данные меню приходят с сервера и всегда выводятся как текст, а не как HTML.
+        function esc(value) {
+            return String(value ?? '').replace(/[&<>"'`]/g, char => `&#${char.charCodeAt(0)};`);
+        }
+        function safeImage(value) {
+            try {
+                const url = new URL(String(value ?? ''), location.href);
+                return ['http:', 'https:'].includes(url.protocol) ? url.href : '';
+            } catch (e) { return ''; }
         }
 
         // Поиск: фильтрует уже загруженное меню в браузере.
